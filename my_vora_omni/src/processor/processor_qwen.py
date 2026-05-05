@@ -54,6 +54,22 @@ class Qwen3VJEPAVideoProcessor(VJEPAVideoMixin, Qwen3VLVideoProcessor):
         self.max_frames = int(os.environ.get("FPS_MAX_FRAMES", "16"))
         self.max_frames = (self.max_frames // self.tubelet_size) * self.tubelet_size
 
+    def fetch_videos(self, video_url_or_urls, sample_indices_fn=None):
+        from transformers.video_utils import load_video
+        if isinstance(video_url_or_urls, list):
+            results = [
+                self.fetch_videos(x, sample_indices_fn=sample_indices_fn)
+                for x in video_url_or_urls
+            ]
+            return list(zip(*results))
+        for backend in ("decord", "pyav", "opencv"):
+            try:
+                return load_video(video_url_or_urls, backend=backend,
+                                  sample_indices_fn=sample_indices_fn)
+            except Exception:
+                continue
+        raise RuntimeError(f"All video backends failed for: {video_url_or_urls}")
+
     def _preprocess(self, videos, do_resize=None, size=None, **kwargs):
         return self._vjepa_preprocess_videos(videos, **kwargs)
 

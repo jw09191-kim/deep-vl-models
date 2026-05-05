@@ -1,3 +1,19 @@
+def _set_qwen_vl_decord_backend():
+    try:
+        from qwen_vl_utils import vision_process
+        from collections import OrderedDict
+        backends = getattr(vision_process, 'VIDEO_READER_BACKENDS', None)
+        if isinstance(backends, dict) and 'decord' in backends:
+            decord_fn = backends.pop('decord')
+            vision_process.VIDEO_READER_BACKENDS = OrderedDict(
+                [('decord', decord_fn)] + list(backends.items())
+            )
+    except ImportError:
+        pass
+
+_set_qwen_vl_decord_backend()
+
+
 from swift.model import (
     Model,
     ModelGroup,
@@ -474,4 +490,5 @@ register_model(
 )
 
 
-### 한 가지 주의사항: TemplateMeta의 prefix/prompt/chat_sep/suffix는 ChatML 형식으로 설정했지만, 실제 LiquidAI/LFM2.5-VL-450M 체크포인트의 tokenizer_config.json → chat_template 필드를 확인해서 맞지 않으면 수정이 필요합니다.
+### 한 가지 주의사항: TemplateMeta의 prefix/prompt/chat_sep/suffix는 ChatML 형식으로 설정했지만,
+# 실제 LiquidAI/LFM2.5-VL-450M 체크포인트의 tokenizer_config.json → chat_template 필드를 확인해서 맞지 않으면 수정이 필요합니다.

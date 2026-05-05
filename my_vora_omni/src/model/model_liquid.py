@@ -45,7 +45,7 @@ class Lfm2VJEPAModel(Lfm2VlForConditionalGeneration):
         """
         merge_size = self.model.visual.spatial_merge_size
         pps = self.model.visual.patches_per_side  # patches per side per tile
-        ppt = pps * pps                            # patches per tile
+        ppt = pps * pps  # patches per tile
 
         image_embeds = self.model.visual(pixel_values)  # [total_tiles, patches, D]
         results = []
@@ -116,28 +116,34 @@ class Lfm2VJEPAModel(Lfm2VlForConditionalGeneration):
         if inputs_embeds is None:
             inputs_embeds = self.model.get_input_embeddings()(input_ids)
 
-        target_id = self.config.image_token_id # 396
+        target_id = self.config.image_token_id  # 396
         has_placeholders = input_ids is not None and (input_ids == target_id).any()
 
         all_features = []
         if has_placeholders:
             if pixel_values is not None and image_grid_thw is not None:
-                all_features.extend(self._get_vjepa_features(pixel_values, image_grid_thw))
-            
+                all_features.extend(
+                    self._get_vjepa_features(pixel_values, image_grid_thw)
+                )
+
             if pixel_values_videos is not None and video_grid_thw is not None:
-                all_features.extend(self._get_vjepa_features(pixel_values_videos, video_grid_thw))
+                all_features.extend(
+                    self._get_vjepa_features(pixel_values_videos, video_grid_thw)
+                )
 
         if all_features and has_placeholders:
             image_features = torch.cat(all_features, dim=0).to(
                 inputs_embeds.device, inputs_embeds.dtype
             )
-            
+
             special_image_mask = self.model.get_placeholder_mask(
                 input_ids=input_ids,
                 inputs_embeds=inputs_embeds,
                 image_features=image_features,
             )
-            inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, image_features)
+            inputs_embeds = inputs_embeds.masked_scatter(
+                special_image_mask, image_features
+            )
 
         lm_outputs = self.model.language_model(
             attention_mask=attention_mask,

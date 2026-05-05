@@ -33,6 +33,9 @@ class VJEPA2VisualModule(nn.Module):
         self._is_v21 = is_v21
         self._patches_per_side = patches_per_side
 
+        for param in self.encoder.parameters():
+            param.requires_grad = False
+
     @property
     def dtype(self):
         return next(self.merger.parameters()).dtype

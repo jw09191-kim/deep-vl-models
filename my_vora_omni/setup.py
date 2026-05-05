@@ -19,6 +19,8 @@ setup(
         "datasets",
         "accelerate",
         "peft>=0.12.0",         # PeftMixedModel 이슈 해결을 위한 버전업
+        "qwen_vl_utils>=0.0.14",
+        "decord",
         "torchcodec",
         "torchvision",
         "ms-swift>=4.0.2", 
