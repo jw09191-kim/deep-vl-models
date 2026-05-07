@@ -6,7 +6,12 @@ from transformers.image_utils import PILImageResampling, SizeDict
 from transformers.processing_utils import Unpack, VideosKwargs
 from transformers.utils import TensorType
 from transformers.video_processing_utils import BaseVideoProcessor
-from transformers.video_utils import VideoMetadata, group_videos_by_shape, reorder_videos
+from transformers.video_utils import (
+    VideoMetadata,
+    group_videos_by_shape,
+    reorder_videos,
+    load_video,
+)
 
 from my_vora_omni.src.processor.processor_base import VoRAVisionConfig
 
@@ -76,7 +81,6 @@ class Qwen3VJEPAVideoProcessor(BaseVideoProcessor):
         return np.linspace(0, total_num_frames - 1, num_frames).round().astype(int)
 
     def fetch_videos(self, video_url_or_urls, sample_indices_fn=None):
-        from transformers.video_utils import load_video
 
         if isinstance(video_url_or_urls, list):
             results = [

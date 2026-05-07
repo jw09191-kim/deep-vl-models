@@ -19,7 +19,7 @@ class Gemma4VJEPAImageProcessorKwargs(ImagesKwargs, total=False):
 class Gemma4VJEPAImageProcessor(TorchvisionBackend):
     VISION_CONFIG: VoRAVisionConfig = None
 
-    model_input_names = ["pixel_values", "image_grid_thw"]
+    model_input_names = ["pixel_values", "image_grid_thw", "num_soft_tokens_per_image"]
     do_resize = True
     do_rescale = True
     do_normalize = True
@@ -64,6 +64,7 @@ class Gemma4VJEPAImageProcessor(TorchvisionBackend):
         image_mean: float | list[float] | None = None,
         image_std: float | list[float] | None = None,
         patch_size: int = None,
+        merge_size: int = None,
         temporal_patch_size: int = None,
         disable_grouping: bool | None = None,
         return_tensors: str | TensorType | None = None,
@@ -105,8 +106,17 @@ class Gemma4VJEPAImageProcessor(TorchvisionBackend):
         pixel_values = torch.stack(processed_images, dim=0)
         image_grid_thw = torch.tensor(processed_grids_ordered, dtype=torch.long)
 
+        num_soft_tokens_per_image = [
+            int((h // merge_size) * (w // merge_size) * t)
+            for t, h, w in image_grid_thw.tolist()
+        ]
+
         return BatchFeature(
-            data={"pixel_values": pixel_values, "image_grid_thw": image_grid_thw},
+            data={
+                "pixel_values": pixel_values,
+                "image_grid_thw": image_grid_thw,
+                "num_soft_tokens_per_image": num_soft_tokens_per_image,
+            },
             tensor_type=return_tensors,
         )
 
@@ -151,3 +161,4 @@ if __name__ == "__main__":
 
     print("pixel_values:", result["pixel_values"].shape)
     print("image_grid_thw:", result["image_grid_thw"])
+    print("num_soft_tokens_per_image:", result["num_soft_tokens_per_image"])
