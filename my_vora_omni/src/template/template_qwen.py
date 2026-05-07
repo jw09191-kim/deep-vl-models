@@ -1,0 +1,74 @@
+from typing import Any, Dict
+from swift.template import Template
+from swift.template.templates.qwen import Qwen3_5Template
+from swift.template.template_inputs import StdTemplateInputs
+from swift.template.utils import findall
+
+
+class Qwen3_5VJEPATemplate(Qwen3_5Template):
+
+    def _encode(self, inputs: StdTemplateInputs) -> Dict[str, Any]:
+        encoded = Template._encode(self, inputs)
+        input_ids = encoded['input_ids']
+        labels = encoded['labels']
+        loss_scale = encoded.get('loss_scale', None)
+
+        processor = self.processor
+
+        if inputs.images:
+            media_token = self.image_token_id
+            media_inputs = processor.image_processor(
+                images=inputs.images, return_tensors='pt'
+            )
+            image_grid_thw = media_inputs['image_grid_thw']
+            merge_size = processor.image_processor.merge_size
+
+            idx_list = findall(input_ids, media_token)
+
+            def _get_image_tokens(i):
+                t, h, w = image_grid_thw[i].tolist()
+                return [media_token] * ((h // merge_size) * (w // merge_size) * t)
+
+            input_ids, labels, loss_scale = self._extend_tokens(
+                input_ids, labels, loss_scale, idx_list, _get_image_tokens
+            )
+            encoded['pixel_values'] = media_inputs['pixel_values']
+            encoded['image_grid_thw'] = media_inputs['image_grid_thw']
+
+        if inputs.videos:
+            media_token = self.video_token_id
+            video_kwargs = {
+                k: v for k, v in inputs.mm_processor_kwargs.items()
+                if k in ('fps', 'num_frames')
+            }
+            video_inputs = processor.video_processor(
+                videos=inputs.videos, return_tensors='pt', **video_kwargs
+            )
+            video_grid_thw = video_inputs['video_grid_thw']
+            merge_size = processor.video_processor.merge_size
+
+            idx_list = findall(input_ids, media_token)
+
+            def _get_video_tokens(i):
+                t, h, w = video_grid_thw[i].tolist()
+                return [media_token] * ((h // merge_size) * (w // merge_size) * t)
+
+            input_ids, labels, loss_scale = self._extend_tokens(
+                input_ids, labels, loss_scale, idx_list, _get_video_tokens
+            )
+            encoded['pixel_values_videos'] = video_inputs['pixel_values_videos']
+            encoded['video_grid_thw'] = video_inputs['video_grid_thw']
+
+        encoded['input_ids'] = input_ids
+        encoded['labels'] = labels
+        encoded['loss_scale'] = loss_scale
+        return encoded
+
+    def _get_position_ids(self, inputs: Dict[str, Any]) -> Dict[str, Any]:
+        return {}
+
+    def _post_encode(self, model, inputs: Dict[str, Any]) -> Dict[str, Any]:
+        return inputs
+
+
+__all__ = ['Qwen3_5VJEPATemplate']

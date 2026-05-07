@@ -5,7 +5,6 @@ import decord
 from PIL import Image
 from typing import Any, Dict, List, Literal
 from swift.template import Template
-from swift.template.templates.qwen import Qwen3_5Template
 from swift.template.templates.gemma import Gemma4Template
 from swift.template.template_inputs import StdTemplateInputs
 from swift.template.utils import findall
@@ -45,51 +44,6 @@ def _decode_video_to_tensor(path: str, max_frames: int = 32) -> torch.Tensor:
     frames = vr.get_batch(indices)  # (T, H, W, C) uint8
     return frames.permute(0, 3, 1, 2).contiguous()  # (T, C, H, W)
 
-
-class Qwen3_5VJEPATemplate(Qwen3_5Template):
-
-    def replace_tag(self, media_type, index, inputs):
-        if media_type == "video" and _is_video_path(inputs.videos[index]):
-            decord.bridge.set_bridge("native")
-
-            max_frames = int(os.environ.get("FPS_MAX_FRAMES", "16"))
-            tubelet_size = getattr(self.processor.video_processor, "tubelet_size", 2)
-            nframes = (max_frames // tubelet_size) * tubelet_size
-
-            vr = decord.VideoReader(
-                inputs.videos[index], ctx=decord.cpu(0), num_threads=1
-            )
-            total = len(vr)
-            fps = float(vr.get_avg_fps())
-
-            original_indices = torch.linspace(0, total - 1, nframes).long().tolist()
-
-            frames = vr.get_batch(original_indices)
-            video_tensor = (
-                torch.from_numpy(frames.asnumpy()).permute(0, 3, 1, 2).contiguous()
-            )
-
-            sampled_tensor_indices = list(range(video_tensor.shape[0]))
-
-            video_metadata = {
-                "fps": fps,
-                "frames_indices": sampled_tensor_indices,
-                "total_num_frames": total,
-            }
-            inputs.mm_processor_kwargs.setdefault("video_metadata", []).append(
-                video_metadata
-            )
-            inputs.mm_processor_kwargs.setdefault("videos_kwargs", {})[
-                "do_sample_frames"
-            ] = False
-
-            inputs.videos[index] = video_tensor
-            return ["<|video_pad|>"]
-
-        return super().replace_tag(media_type, index, inputs)
-
-    def _post_encode(self, _model, inputs: Dict[str, Any]) -> Dict[str, Any]:
-        return inputs
 
 
 class Gemma4VJEPATemplate(Gemma4Template):
