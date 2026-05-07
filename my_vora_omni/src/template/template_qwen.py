@@ -1,4 +1,5 @@
-from typing import Any, Dict
+import torch
+from typing import Any, Dict, List
 from swift.template import Template
 from swift.template.templates.qwen import Qwen3_5Template
 from swift.template.template_inputs import StdTemplateInputs
@@ -69,6 +70,27 @@ class Qwen3_5VJEPATemplate(Qwen3_5Template):
 
     def _post_encode(self, model, inputs: Dict[str, Any]) -> Dict[str, Any]:
         return inputs
+
+    def _data_collator_mm_data(self, batch: List[Dict[str, Any]]) -> Dict[str, Any]:
+        res = {}
+
+        pixel_values = [b['pixel_values'] for b in batch if b.get('pixel_values') is not None]
+        if pixel_values:
+            res['pixel_values'] = torch.cat(pixel_values, dim=0)
+
+        # videos have variable T per sample → squeeze N=1, cat along frame dim
+        pixel_values_videos = [b['pixel_values_videos'] for b in batch if b.get('pixel_values_videos') is not None]
+        if pixel_values_videos:
+            res['pixel_values_videos'] = torch.cat(
+                [v.squeeze(0) for v in pixel_values_videos], dim=0
+            )  # [sum_T, C, H, W]
+
+        for key in ['image_grid_thw', 'video_grid_thw']:
+            value = [b[key] for b in batch if b.get(key) is not None]
+            if value:
+                res[key] = torch.cat(value, dim=0)
+
+        return res
 
 
 __all__ = ['Qwen3_5VJEPATemplate']
