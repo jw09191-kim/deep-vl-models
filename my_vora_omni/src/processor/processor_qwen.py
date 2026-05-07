@@ -56,6 +56,7 @@ class Qwen3VJEPAVideoProcessor(VJEPAVideoMixin, Qwen3VLVideoProcessor):
 
     def fetch_videos(self, video_url_or_urls, sample_indices_fn=None):
         from transformers.video_utils import load_video
+
         if isinstance(video_url_or_urls, list):
             results = [
                 self.fetch_videos(x, sample_indices_fn=sample_indices_fn)
@@ -64,8 +65,11 @@ class Qwen3VJEPAVideoProcessor(VJEPAVideoMixin, Qwen3VLVideoProcessor):
             return list(zip(*results))
         for backend in ("decord", "pyav", "opencv"):
             try:
-                return load_video(video_url_or_urls, backend=backend,
-                                  sample_indices_fn=sample_indices_fn)
+                return load_video(
+                    video_url_or_urls,
+                    backend=backend,
+                    sample_indices_fn=sample_indices_fn,
+                )
             except Exception:
                 continue
         raise RuntimeError(f"All video backends failed for: {video_url_or_urls}")
@@ -83,7 +87,7 @@ class Qwen3VLVJEPAProcessor(Qwen3VLProcessor):
         tokenizer=None,
         video_processor=None,
         chat_template=None,
-        **kwargs
+        **kwargs,
     ):
         super().__init__(
             image_processor=image_processor,
