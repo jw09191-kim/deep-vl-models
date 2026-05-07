@@ -1,32 +1,12 @@
-import math
-
 import numpy as np
 import torch
-from torchvision.transforms.v2 import functional as tvF
 
 from transformers.feature_extraction_utils import BatchFeature
-from transformers.image_utils import (
-    ChannelDimension,
-    PILImageResampling,
-    SizeDict,
-    get_image_size,
-)
+from transformers.image_utils import PILImageResampling, SizeDict
 from transformers.processing_utils import Unpack, VideosKwargs
-from transformers.utils import (
-    TensorType,
-    add_start_docstrings,
-    is_torchvision_available,
-    logging,
-)
-from transformers.video_processing_utils import (
-    BASE_VIDEO_PROCESSOR_DOCSTRING,
-    BaseVideoProcessor,
-)
-from transformers.video_utils import (
-    VideoMetadata,
-    group_videos_by_shape,
-    reorder_videos,
-)
+from transformers.utils import TensorType
+from transformers.video_processing_utils import BaseVideoProcessor
+from transformers.video_utils import VideoMetadata, group_videos_by_shape, reorder_videos
 
 from my_vora_omni.src.processor.processor_base import VoRAVisionConfig
 
@@ -120,7 +100,7 @@ class Qwen3VJEPAVideoProcessor(BaseVideoProcessor):
         videos: list["torch.Tensor"],
         do_resize: bool = None,
         size: SizeDict = None,
-        resample: "PILImageResampling | tvF.InterpolationMode | int | None" = None,
+        resample: "PILImageResampling | int | None" = None,
         do_rescale: bool = None,
         rescale_factor: float = None,
         do_normalize: bool = None,

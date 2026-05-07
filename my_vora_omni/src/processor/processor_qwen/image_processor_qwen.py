@@ -1,5 +1,4 @@
 import torch
-from torchvision.transforms.v2 import functional as tvF
 
 from transformers.image_processing_backends import TorchvisionBackend
 from transformers.image_processing_utils import BatchFeature
@@ -10,13 +9,14 @@ from transformers.image_utils import (
     SizeDict,
 )
 from transformers.processing_utils import ImagesKwargs, Unpack
-from transformers.utils import TensorType, auto_docstring
+from transformers.utils import TensorType
 
 from my_vora_omni.src.processor.processor_base import VoRAVisionConfig
 
 
 class Qwen3VJEPAImageProcessorKwargs(ImagesKwargs, total=False):
     patch_size: int
+    merge_size: int
     temporal_patch_size: int
 
 
@@ -61,7 +61,7 @@ class Qwen3VJEPAImageProcessor(TorchvisionBackend):
         images: list["torch.Tensor"],
         do_resize: bool = None,
         size: SizeDict = None,
-        resample: "PILImageResampling | tvF.InterpolationMode | int | None" = None,
+        resample: "PILImageResampling | int | None" = None,
         do_rescale: bool = None,
         rescale_factor: float = None,
         do_normalize: bool = None,
