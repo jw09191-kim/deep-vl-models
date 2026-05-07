@@ -87,8 +87,7 @@ if __name__ == "__main__":
         videos=["my_vora_omni/examples/01_dog.mp4"],
         text=[text],
         return_tensors="pt",
-        fps=10,
-        max_frames=32,
+        fps=2,
     )
     print("input_ids:", result["input_ids"].shape)
     print("pixel_values_videos:", result["pixel_values_videos"].shape)
