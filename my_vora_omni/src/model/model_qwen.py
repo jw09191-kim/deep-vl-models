@@ -6,16 +6,22 @@ from safetensors import safe_open
 import torch
 from transformers import AutoModel, Qwen3_5ForConditionalGeneration, Qwen3_5Model
 from transformers.modeling_outputs import BaseModelOutputWithPooling
+from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5TextModel
 
 from my_vora_omni.src.model.model_base import VJEPA2VisualModule
 from my_vora_omni.src.processor.processor_base import *
 
 
 class Qwen3_5VJEPAInnerModel(Qwen3_5Model):
+    _keys_to_ignore_on_load_unexpected = [r"^visual\."]
+
     def __init__(self, config):
-        super().__init__(config)
-        del self.visual
+        # Qwen3_5Model.__init__을 건너뛰어 native Qwen3.5 비전 인코더 생성을 방지
+        super(Qwen3_5Model, self).__init__(config)
         self.visual = None
+        self.language_model = Qwen3_5TextModel._from_config(config.text_config)
+        self.rope_deltas = None
+        self.post_init()
 
     def get_image_features(self, pixel_values, image_grid_thw, **kwargs):
         dtype = next(self.visual.parameters()).dtype
@@ -25,7 +31,7 @@ class Qwen3_5VJEPAInnerModel(Qwen3_5Model):
         if image_embeds.dim() == 3:
             image_embeds = image_embeds.reshape(-1, image_embeds.shape[-1])
 
-        merge_size = self.config.vision_config.spatial_merge_size
+        merge_size = self.visual._merge_size
         merger_dtype = next(self.visual.merger.parameters()).dtype
 
         results = []
@@ -92,7 +98,7 @@ class Qwen3_5VJEPAModel(Qwen3_5ForConditionalGeneration):
         kwargs.setdefault("ignore_mismatched_sizes", True)
         model = super().from_pretrained(pretrained_model_name_or_path, *args, **kwargs)
 
-        merge_size = model.config.vision_config.spatial_merge_size
+        merge_size = cls.VISION_CONFIG.MERGE_SIZE
         llm_dim = model.config.text_config.hidden_size
         device = next(model.parameters()).device
         dtype = next(model.parameters()).dtype
