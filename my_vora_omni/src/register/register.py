@@ -1,4 +1,5 @@
-from . import register_qwen  # noqa: F401  registers Qwen3.5 models/template
+from . import register_qwen   # noqa: F401  registers Qwen3.5 models/template
+from . import register_gemma  # noqa: F401  registers Gemma4 models/template
 
 from swift.model import (
     Model,
@@ -9,179 +10,26 @@ from swift.model import (
     register_model,
     register_model_arch,
 )
-from swift.model.models.gemma import Gemma4Loader
 from swift.template import register_template, TemplateMeta
-from swift.template.templates.gemma import Gemma4TemplateMeta
 
 from transformers import AutoImageProcessor, AutoVideoProcessor
 from my_vora_omni.src.processor import (
-    Gemma4VJepa2LProcessor,
-    Gemma4VJepa2GProcessor,
-    Gemma4VJEPA21BProcessor,
-    Gemma4VJEPA21LProcessor,
-    Gemma4VJEPA21GProcessor,
     Lfm2VLVJepa2LProcessor,
     Lfm2VLVJepa2GProcessor,
     Lfm2VLVJEPA21BProcessor,
     Lfm2VLVJEPA21LProcessor,
     Lfm2VLVJEPA21GProcessor,
-    Gemma4VJEPAImageProcessor,
-    Gemma4VJEPAVideoProcessor,
     Lfm2VJEPAImageProcessor,
     Lfm2VJEPAVideoProcessor,
 )
 from my_vora_omni.src.model import (
-    Gemma4VJEPALModel,
-    Gemma4VJEPAGModel,
-    Gemma4VJEPA21BModel,
-    Gemma4VJEPA21LModel,
-    Gemma4VJEPA21GModel,
     Lfm2VJEPALModel,
     Lfm2VJEPAGModel,
     Lfm2VJEPA21BModel,
     Lfm2VJEPA21LModel,
     Lfm2VJEPA21GModel,
 )
-from my_vora_omni.src.template.template import Gemma4VJEPATemplate, Lfm2VJEPATemplate
-
-
-AutoImageProcessor.register(
-    "Gemma4VJEPAImageProcessor",
-    fast_image_processor_class=Gemma4VJEPAImageProcessor,
-    exist_ok=True,
-)
-AutoVideoProcessor.register(
-    "Gemma4VJEPAVideoProcessor",
-    video_processor_class=Gemma4VJEPAVideoProcessor,
-    exist_ok=True,
-)
-
-
-# ──────────────────────────────────────────────
-# Gemma-4 Registration
-# ──────────────────────────────────────────────
-
-
-class Gemma4VJEPALoaderBase(Gemma4Loader):
-    PROCESSOR_CLS = None
-    MODEL_CLS = None
-
-    def get_processor(self, model_dir, config):
-        return self.PROCESSOR_CLS.from_pretrained(model_dir)
-
-    def get_model(self, model_dir, config, processor, model_kwargs):
-        self.auto_model_cls = self.MODEL_CLS
-        return super().get_model(model_dir, config, processor, model_kwargs)
-
-
-class Gemma4VJEPALLoader(Gemma4VJEPALoaderBase):
-    PROCESSOR_CLS = Gemma4VJepa2LProcessor
-    MODEL_CLS = Gemma4VJEPALModel
-
-
-class Gemma4VJEPAGLoader(Gemma4VJEPALoaderBase):
-    PROCESSOR_CLS = Gemma4VJepa2GProcessor
-    MODEL_CLS = Gemma4VJEPAGModel
-
-
-class Gemma4VJEPA21BLoader(Gemma4VJEPALoaderBase):
-    PROCESSOR_CLS = Gemma4VJEPA21BProcessor
-    MODEL_CLS = Gemma4VJEPA21BModel
-
-
-class Gemma4VJEPA21LLoader(Gemma4VJEPALoaderBase):
-    PROCESSOR_CLS = Gemma4VJEPA21LProcessor
-    MODEL_CLS = Gemma4VJEPA21LModel
-
-
-class Gemma4VJEPA21GLoader(Gemma4VJEPALoaderBase):
-    PROCESSOR_CLS = Gemma4VJEPA21GProcessor
-    MODEL_CLS = Gemma4VJEPA21GModel
-
-
-register_model_arch(
-    MultiModelKeys(
-        "gemma4_vjepa",
-        language_model=["model.language_model", "lm_head"],
-        vision_tower=[
-            "model.visual.encoder"
-        ],  # outer class에 직접 부착 — "model." prefix 없음
-        aligner=["model.visual.merger"],
-    )
-)
-
-register_template(
-    Gemma4TemplateMeta(
-        "vora_gemma4",
-        template_cls=Gemma4VJEPATemplate,
-        default_system="You are a helpful assistant.",
-    )
-)
-
-_GEMMA4_MODEL_GROUP = [
-    ModelGroup(
-        [
-            Model("google/gemma-4-E2B", "google/gemma-4-E2B"),
-            Model("google/gemma-4-E2B-it", "google/gemma-4-E2B-it"),
-            Model("google/gemma-4-E4B", "google/gemma-4-E4B"),
-            Model("google/gemma-4-E4B-it", "google/gemma-4-E4B-it"),
-        ]
-    )
-]
-
-_COMMON_GEMMA4 = dict(
-    template="vora_gemma4",
-    is_multimodal=True,
-    model_arch="gemma4_vjepa",
-    requires=["transformers>=5.0.0"],
-    tags=["vision", "video"],
-)
-
-register_model(
-    ModelMeta(
-        "vora-gemma4-vitl",
-        _GEMMA4_MODEL_GROUP,
-        Gemma4VJEPALLoader,
-        architectures=["Gemma4VJEPALModel"],
-        **_COMMON_GEMMA4
-    )
-)
-register_model(
-    ModelMeta(
-        "vora-gemma4-vitg",
-        _GEMMA4_MODEL_GROUP,
-        Gemma4VJEPAGLoader,
-        architectures=["Gemma4VJEPAGModel"],
-        **_COMMON_GEMMA4
-    )
-)
-register_model(
-    ModelMeta(
-        "vora-gemma4-vjepa21b",
-        _GEMMA4_MODEL_GROUP,
-        Gemma4VJEPA21BLoader,
-        architectures=["Gemma4VJEPA21BModel"],
-        **_COMMON_GEMMA4
-    )
-)
-register_model(
-    ModelMeta(
-        "vora-gemma4-vjepa21l",
-        _GEMMA4_MODEL_GROUP,
-        Gemma4VJEPA21LLoader,
-        architectures=["Gemma4VJEPA21LModel"],
-        **_COMMON_GEMMA4
-    )
-)
-register_model(
-    ModelMeta(
-        "vora-gemma4-vjepa21g",
-        _GEMMA4_MODEL_GROUP,
-        Gemma4VJEPA21GLoader,
-        architectures=["Gemma4VJEPA21GModel"],
-        **_COMMON_GEMMA4
-    )
-)
+from my_vora_omni.src.template.template import Lfm2VJEPATemplate
 
 
 # ──────────────────────────────────────────────

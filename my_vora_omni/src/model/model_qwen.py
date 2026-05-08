@@ -23,9 +23,16 @@ class Qwen3_5VJEPAInnerModel(Qwen3_5Model):
         self.rope_deltas = None
         self.post_init()
 
-    def compute_3d_position_ids(self, *args, **kwargs):
-        # VJEPA grid_thw uses raw patch counts (pre-merge), incompatible with Qwen mRoPE.
-        # Return None so the language model falls back to sequential 1D position IDs.
+    def compute_3d_position_ids(
+        self,
+        input_ids=None,
+        inputs_embeds=None,
+        image_grid_thw=None,
+        video_grid_thw=None,
+        attention_mask=None,
+        past_key_values=None,
+        mm_token_type_ids=None,
+    ):
         return None
 
     def get_image_features(self, pixel_values, image_grid_thw, **kwargs):
@@ -67,7 +74,9 @@ class Qwen3_5VJEPAInnerModel(Qwen3_5Model):
         # pixel_values_videos: [sum_T, C, H, W] (from our collation) or [N, T, C, H, W]
         # Normalize to [sum_T, C, H, W] so per-video slicing works regardless of input format.
         if pixel_values_videos.dim() == 5:
-            pixel_values_videos = pixel_values_videos.reshape(-1, *pixel_values_videos.shape[2:])
+            pixel_values_videos = pixel_values_videos.reshape(
+                -1, *pixel_values_videos.shape[2:]
+            )
         tps = self.visual._tubelet_size
         dtype = next(self.visual.parameters()).dtype
         pixel_values_videos = pixel_values_videos.to(dtype=dtype)
@@ -79,16 +88,22 @@ class Qwen3_5VJEPAInnerModel(Qwen3_5Model):
         for grid in video_grid_thw:
             t, h, w = grid.tolist()
             T_actual = t * tps
-            frames = pixel_values_videos[offset:offset + T_actual].unsqueeze(0)  # [1, T_actual, C, H, W]
+            frames = pixel_values_videos[offset : offset + T_actual].unsqueeze(
+                0
+            )  # [1, T_actual, C, H, W]
             embeds = self.visual(frames)  # [1, t*h*w, D]
             if embeds.dim() == 3:
                 embeds = embeds.reshape(-1, embeds.shape[-1])
 
             embeds = embeds.view(t, h, w, -1)
-            embeds = embeds.view(t, h // merge_size, merge_size, w // merge_size, merge_size, -1)
+            embeds = embeds.view(
+                t, h // merge_size, merge_size, w // merge_size, merge_size, -1
+            )
             embeds = embeds.permute(0, 1, 3, 2, 4, 5).contiguous()
             embeds = embeds.reshape(
-                t, (h // merge_size) * (w // merge_size), merge_size**2 * embeds.shape[-1]
+                t,
+                (h // merge_size) * (w // merge_size),
+                merge_size**2 * embeds.shape[-1],
             )
             embeds = self.visual.merger(embeds.to(dtype=merger_dtype)).to(dtype=dtype)
             results.append(embeds.view(-1, embeds.shape[-1]))
@@ -109,6 +124,13 @@ class Qwen3_5VJEPAModel(Qwen3_5ForConditionalGeneration):
             bias=False,
         )
         self.post_init()
+
+    def _prepare_position_ids_for_generation(self, inputs_tensor, model_kwargs):
+        from transformers.generation.utils import GenerationMixin
+
+        return GenerationMixin._prepare_position_ids_for_generation(
+            self, inputs_tensor, model_kwargs
+        )
 
     @classmethod
     def _load_visual(cls, merge_size, llm_dim, device, dtype):
@@ -259,5 +281,13 @@ if __name__ == "__main__":
     inputs = processor(
         videos=["my_vora_omni/examples/01_dog.mp4"], text=[text], return_tensors="pt"
     )
+    print(list(inputs.keys()))
     print("=== VIDEO ===")
     print(run(inputs))
+
+    inputs = processor(
+        videos=["my_vora_omni/examples/01_dog.mp4"], text=[text], return_tensors="pt"
+    )
+
+    inputs = {k: v.to(device) for k, v in inputs.items() if isinstance(v, torch.Tensor)}
+    model(**inputs)

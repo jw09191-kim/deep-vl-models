@@ -10,18 +10,18 @@ class Qwen3_5VJEPATemplate(Qwen3_5Template):
 
     def _encode(self, inputs: StdTemplateInputs) -> Dict[str, Any]:
         encoded = Template._encode(self, inputs)
-        input_ids = encoded['input_ids']
-        labels = encoded['labels']
-        loss_scale = encoded.get('loss_scale', None)
+        input_ids = encoded["input_ids"]
+        labels = encoded["labels"]
+        loss_scale = encoded.get("loss_scale", None)
 
         processor = self.processor
 
         if inputs.images:
             media_token = self.image_token_id
             media_inputs = processor.image_processor(
-                images=inputs.images, return_tensors='pt'
+                images=inputs.images, return_tensors="pt"
             )
-            image_grid_thw = media_inputs['image_grid_thw']
+            image_grid_thw = media_inputs["image_grid_thw"]
             merge_size = processor.image_processor.merge_size
 
             idx_list = findall(input_ids, media_token)
@@ -33,19 +33,21 @@ class Qwen3_5VJEPATemplate(Qwen3_5Template):
             input_ids, labels, loss_scale = self._extend_tokens(
                 input_ids, labels, loss_scale, idx_list, _get_image_tokens
             )
-            encoded['pixel_values'] = media_inputs['pixel_values']
-            encoded['image_grid_thw'] = media_inputs['image_grid_thw']
+            encoded["pixel_values"] = media_inputs["pixel_values"]
+            encoded["image_grid_thw"] = media_inputs["image_grid_thw"]
 
         if inputs.videos:
             media_token = self.video_token_id
             video_kwargs = {
-                k: v for k, v in inputs.mm_processor_kwargs.items()
-                if k in ('fps', 'num_frames')
+                k: v
+                for k, v in inputs.mm_processor_kwargs.items()
+                if k in ("fps", "num_frames")
             }
+
             video_inputs = processor.video_processor(
-                videos=inputs.videos, return_tensors='pt', **video_kwargs
+                videos=inputs.videos, return_tensors="pt", **video_kwargs
             )
-            video_grid_thw = video_inputs['video_grid_thw']
+            video_grid_thw = video_inputs["video_grid_thw"]
             merge_size = processor.video_processor.merge_size
 
             idx_list = findall(input_ids, media_token)
@@ -57,12 +59,12 @@ class Qwen3_5VJEPATemplate(Qwen3_5Template):
             input_ids, labels, loss_scale = self._extend_tokens(
                 input_ids, labels, loss_scale, idx_list, _get_video_tokens
             )
-            encoded['pixel_values_videos'] = video_inputs['pixel_values_videos']
-            encoded['video_grid_thw'] = video_inputs['video_grid_thw']
+            encoded["pixel_values_videos"] = video_inputs["pixel_values_videos"]
+            encoded["video_grid_thw"] = video_inputs["video_grid_thw"]
 
-        encoded['input_ids'] = input_ids
-        encoded['labels'] = labels
-        encoded['loss_scale'] = loss_scale
+        encoded["input_ids"] = input_ids
+        encoded["labels"] = labels
+        encoded["loss_scale"] = loss_scale
         return encoded
 
     def _get_position_ids(self, inputs: Dict[str, Any]) -> Dict[str, Any]:
@@ -74,18 +76,23 @@ class Qwen3_5VJEPATemplate(Qwen3_5Template):
     def _data_collator_mm_data(self, batch: List[Dict[str, Any]]) -> Dict[str, Any]:
         res = {}
 
-        pixel_values = [b['pixel_values'] for b in batch if b.get('pixel_values') is not None]
+        pixel_values = [
+            b["pixel_values"] for b in batch if b.get("pixel_values") is not None
+        ]
         if pixel_values:
-            res['pixel_values'] = torch.cat(pixel_values, dim=0)
+            res["pixel_values"] = torch.cat(pixel_values, dim=0)
 
-        # videos have variable T per sample → squeeze N=1, cat along frame dim
-        pixel_values_videos = [b['pixel_values_videos'] for b in batch if b.get('pixel_values_videos') is not None]
+        pixel_values_videos = [
+            b["pixel_values_videos"]
+            for b in batch
+            if b.get("pixel_values_videos") is not None
+        ]
         if pixel_values_videos:
-            res['pixel_values_videos'] = torch.cat(
+            res["pixel_values_videos"] = torch.cat(
                 [v.squeeze(0) for v in pixel_values_videos], dim=0
-            )  # [sum_T, C, H, W]
+            )
 
-        for key in ['image_grid_thw', 'video_grid_thw']:
+        for key in ["image_grid_thw", "video_grid_thw"]:
             value = [b[key] for b in batch if b.get(key) is not None]
             if value:
                 res[key] = torch.cat(value, dim=0)
@@ -93,4 +100,4 @@ class Qwen3_5VJEPATemplate(Qwen3_5Template):
         return res
 
 
-__all__ = ['Qwen3_5VJEPATemplate']
+__all__ = ["Qwen3_5VJEPATemplate"]

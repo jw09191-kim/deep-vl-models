@@ -69,7 +69,7 @@ class Qwen3VJEPAVideoProcessor(BaseVideoProcessor):
 
         if num_frames is None:
             if metadata.fps is None:
-                metadata.fps = 24
+                metadata.fps = self.fps
             num_frames = int(total_num_frames / metadata.fps * fps)
             num_frames = min(
                 max(num_frames, self.min_frames), self.max_frames, total_num_frames
@@ -81,7 +81,6 @@ class Qwen3VJEPAVideoProcessor(BaseVideoProcessor):
         return np.linspace(0, total_num_frames - 1, num_frames).round().astype(int)
 
     def fetch_videos(self, video_url_or_urls, sample_indices_fn=None):
-
         if isinstance(video_url_or_urls, list):
             results = [
                 self.fetch_videos(x, sample_indices_fn=sample_indices_fn)

@@ -5,9 +5,13 @@ def _set_qwen_vl_decord_backend():
 
         backends = getattr(vision_process, "VIDEO_READER_BACKENDS", None)
         if isinstance(backends, dict) and "decord" in backends:
-            decord_fn = backends.pop("decord")
+            decord_fn = backends.get("decord")
+            # 모든 키를 decord로 교체
+            for key in list(backends.keys()):
+                backends[key] = decord_fn
+            # 순서도 decord 먼저
             vision_process.VIDEO_READER_BACKENDS = OrderedDict(
-                [("decord", decord_fn)] + list(backends.items())
+                [(k, decord_fn) for k in backends.keys()]
             )
     except ImportError:
         pass
@@ -35,8 +39,6 @@ from my_vora_omni.src.processor import (
     Qwen3VLVJepa21BProcessor,
     Qwen3VLVJepa21LProcessor,
     Qwen3VLVJepa21GProcessor,
-    Qwen3VJEPAImageProcessor,
-    Qwen3VJEPAVideoProcessor,
 )
 from my_vora_omni.src.model import (
     Qwen3_5VJepa2LModel,
@@ -46,18 +48,6 @@ from my_vora_omni.src.model import (
     Qwen3_5VJepa21GModel,
 )
 from my_vora_omni.src.template.template_qwen import Qwen3_5VJEPATemplate
-
-
-AutoImageProcessor.register(
-    "Qwen3VJEPAImageProcessor",
-    fast_image_processor_class=Qwen3VJEPAImageProcessor,
-    exist_ok=True,
-)
-AutoVideoProcessor.register(
-    "Qwen3VJEPAVideoProcessor",
-    video_processor_class=Qwen3VJEPAVideoProcessor,
-    exist_ok=True,
-)
 
 
 class Qwen35VJEPALoaderBase(Qwen3_5Loader):

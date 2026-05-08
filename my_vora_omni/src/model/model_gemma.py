@@ -83,7 +83,35 @@ class Gemma4VJEPAInnerModel(Gemma4Model):
         return BaseModelOutputWithPooling(pooler_output=flat)
 
     def get_video_features(self, pixel_values_videos, video_grid_thw, **kwargs):
-        return self.get_image_features(pixel_values_videos, video_grid_thw, **kwargs)
+        # pixel_values_videos: [sum_T, C, H, W] (from collation) or [N, T, C, H, W]
+        if pixel_values_videos.dim() == 5:
+            pixel_values_videos = pixel_values_videos.reshape(-1, *pixel_values_videos.shape[2:])
+        tps = self.visual._tubelet_size
+        dtype = next(self.visual.parameters()).dtype
+        pixel_values_videos = pixel_values_videos.to(dtype=dtype)
+        merge_size = self.visual._merge_size
+        merger_dtype = next(self.visual.merger.parameters()).dtype
+
+        results = []
+        offset = 0
+        for grid in video_grid_thw:
+            t, h, w = grid.tolist()
+            T_actual = t * tps
+            frames = pixel_values_videos[offset:offset + T_actual].unsqueeze(0)
+            embeds = self.visual(frames)  # [1, t*h*w, D]
+            if embeds.dim() == 3:
+                embeds = embeds.reshape(-1, embeds.shape[-1])
+
+            embeds = embeds.view(t, h, w, -1)
+            embeds = embeds.view(t, h // merge_size, merge_size, w // merge_size, merge_size, -1)
+            embeds = embeds.permute(0, 1, 3, 2, 4, 5).contiguous()
+            embeds = embeds.reshape(t, (h // merge_size) * (w // merge_size), merge_size**2 * embeds.shape[-1])
+            embeds = self.visual.merger(embeds.to(dtype=merger_dtype)).to(dtype=dtype)
+            results.append(embeds.view(-1, embeds.shape[-1]))
+            offset += T_actual
+
+        flat = torch.cat(results, dim=0)
+        return BaseModelOutputWithPooling(pooler_output=flat)
 
     def forward(
         self,
@@ -339,7 +367,7 @@ class Gemma4VJEPAModel(Gemma4ForConditionalGeneration):
             vjepa2 = AutoModel.from_pretrained(cfg.vision_model_id)
             encoder = vjepa2.encoder
 
-        return VJEPA2VisualModule(
+        visual = VJEPA2VisualModule(
             encoder,
             cfg.hidden_size,
             merge_size,
@@ -347,6 +375,8 @@ class Gemma4VJEPAModel(Gemma4ForConditionalGeneration):
             patches_per_side=cfg.image_size // cfg.patch_size,
             is_v21=cfg.vision_model_id in VJEPA21_CONFIGS,
         ).to(device=device, dtype=dtype)
+        visual._tubelet_size = cfg.tubelet_size
+        return visual
 
     @classmethod
     def from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs):

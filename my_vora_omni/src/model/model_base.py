@@ -32,7 +32,7 @@ class VJEPA2VisualModule(nn.Module):
         self._merge_size = merge_size
         self._is_v21 = is_v21
         self._patches_per_side = patches_per_side
-
+        
         for param in self.encoder.parameters():
             param.requires_grad = False
 
