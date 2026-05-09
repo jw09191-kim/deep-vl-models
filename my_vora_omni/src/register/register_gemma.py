@@ -17,29 +17,15 @@ from my_vora_omni.src.processor import (
     Gemma4VJepa21BProcessor,
     Gemma4VJepa21LProcessor,
     Gemma4VJepa21GProcessor,
-    Gemma4VJEPAImageProcessor,
-    Gemma4VJEPAVideoProcessor,
 )
 from my_vora_omni.src.model import (
     Gemma4VJepa2LModel,
     Gemma4VJepa2GModel,
-    Gemma4VJEPA21BModel,
-    Gemma4VJEPA21LModel,
-    Gemma4VJEPA21GModel,
+    Gemma4VJepa21BModel,
+    Gemma4VJepa21LModel,
+    Gemma4VJepa21GModel,
 )
 from my_vora_omni.src.template.template_gemma import Gemma4VJEPATemplate
-
-
-AutoImageProcessor.register(
-    "Gemma4VJEPAImageProcessor",
-    fast_image_processor_class=Gemma4VJEPAImageProcessor,
-    exist_ok=True,
-)
-AutoVideoProcessor.register(
-    "Gemma4VJEPAVideoProcessor",
-    video_processor_class=Gemma4VJEPAVideoProcessor,
-    exist_ok=True,
-)
 
 
 class Gemma4VJEPALoaderBase(Gemma4Loader):
@@ -66,17 +52,17 @@ class Gemma4VJEPAGLoader(Gemma4VJEPALoaderBase):
 
 class Gemma4VJEPA21BLoader(Gemma4VJEPALoaderBase):
     PROCESSOR_CLS = Gemma4VJepa21BProcessor
-    MODEL_CLS = Gemma4VJEPA21BModel
+    MODEL_CLS = Gemma4VJepa21BModel
 
 
 class Gemma4VJEPA21LLoader(Gemma4VJEPALoaderBase):
     PROCESSOR_CLS = Gemma4VJepa21LProcessor
-    MODEL_CLS = Gemma4VJEPA21LModel
+    MODEL_CLS = Gemma4VJepa21LModel
 
 
 class Gemma4VJEPA21GLoader(Gemma4VJEPALoaderBase):
     PROCESSOR_CLS = Gemma4VJepa21GProcessor
-    MODEL_CLS = Gemma4VJEPA21GModel
+    MODEL_CLS = Gemma4VJepa21GModel
 
 
 register_model_arch(

@@ -6,8 +6,12 @@ from transformers.image_utils import PILImageResampling, SizeDict
 from transformers.processing_utils import Unpack, VideosKwargs
 from transformers.utils import TensorType
 from transformers.video_processing_utils import BaseVideoProcessor
-from transformers.video_utils import VideoMetadata, group_videos_by_shape, reorder_videos
-
+from transformers.video_utils import (
+    VideoMetadata,
+    group_videos_by_shape,
+    reorder_videos,
+    load_video,
+)
 from my_vora_omni.src.processor.processor_base import VoRAVisionConfig
 
 
@@ -20,7 +24,11 @@ class Gemma4VJEPAVideoProcessorKwargs(VideosKwargs, total=False):
 class Gemma4VJEPAVideoProcessor(BaseVideoProcessor):
     VISION_CONFIG: VoRAVisionConfig = None
 
-    model_input_names = ["pixel_values_videos", "video_grid_thw", "num_soft_tokens_per_video"]
+    model_input_names = [
+        "pixel_values_videos",
+        "video_grid_thw",
+        "num_soft_tokens_per_video",
+    ]
     do_resize = True
     do_rescale = True
     do_normalize = True
@@ -41,7 +49,9 @@ class Gemma4VJEPAVideoProcessor(BaseVideoProcessor):
         kwargs["temporal_patch_size"] = cfg.tubelet_size
         kwargs["merge_size"] = cfg.MERGE_SIZE
         kwargs["size"] = {"height": cfg.image_size, "width": cfg.image_size}
-        kwargs.pop("num_frames", None)  # Gemma4 config stores num_frames=32; VJEPA uses fps+max_frames
+        kwargs.pop(
+            "num_frames", None
+        )  # Gemma4 config stores num_frames=32; VJEPA uses fps+max_frames
         super().__init__(**kwargs)
         self.max_frames = (
             self.max_frames // self.temporal_patch_size
@@ -65,8 +75,9 @@ class Gemma4VJEPAVideoProcessor(BaseVideoProcessor):
 
         if num_frames is None:
             if metadata.fps is None:
-                metadata.fps = 24
-            num_frames = int(total_num_frames / metadata.fps * fps)
+                num_frames = total_num_frames
+            else:
+                num_frames = int(total_num_frames / metadata.fps * fps)
             num_frames = min(
                 max(num_frames, self.min_frames), self.max_frames, total_num_frames
             )
@@ -77,13 +88,22 @@ class Gemma4VJEPAVideoProcessor(BaseVideoProcessor):
         return np.linspace(0, total_num_frames - 1, num_frames).round().astype(int)
 
     def fetch_videos(self, video_url_or_urls, sample_indices_fn=None):
-        from transformers.video_utils import load_video
-
         if isinstance(video_url_or_urls, list):
-            return list(zip(*[self.fetch_videos(x, sample_indices_fn=sample_indices_fn) for x in video_url_or_urls]))
+            return list(
+                zip(
+                    *[
+                        self.fetch_videos(x, sample_indices_fn=sample_indices_fn)
+                        for x in video_url_or_urls
+                    ]
+                )
+            )
         for backend in ("pyav", "decord", "opencv", "torchvision"):
             try:
-                return load_video(video_url_or_urls, backend=backend, sample_indices_fn=sample_indices_fn)
+                return load_video(
+                    video_url_or_urls,
+                    backend=backend,
+                    sample_indices_fn=sample_indices_fn,
+                )
             except Exception:
                 continue
         raise RuntimeError(f"All video backends failed for: {video_url_or_urls}")

@@ -8,6 +8,16 @@ from swift.template.utils import findall
 
 class Qwen3_5VJEPATemplate(Qwen3_5Template):
 
+    def replace_tag(
+        self, media_type: str, index: int, inputs: StdTemplateInputs
+    ) -> List:
+        if media_type == "video":
+            # Skip qwen_vl_utils.fetch_video (has backend mapping bugs on some envs).
+            # Leave inputs.videos[index] as raw path; VoRA processor loads it in _encode
+            # with decord→pyav→opencv fallback.
+            return ["<|video_pad|>"]
+        return super().replace_tag(media_type, index, inputs)
+
     def _encode(self, inputs: StdTemplateInputs) -> Dict[str, Any]:
         encoded = Template._encode(self, inputs)
         input_ids = encoded["input_ids"]

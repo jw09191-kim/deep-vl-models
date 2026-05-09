@@ -236,18 +236,3 @@ if __name__ == "__main__":
     # insert newline before each MM:SS timestamp (consume preceding space)
     formatted = re.sub(r" ?(\d{2}:\d{2} )", r"\n\1", compressed)
     print(formatted)
-
-    import re
-
-    def compress_tokens(text):
-        return re.sub(
-            r"(<\|[^>]+\|>)(\1)+",
-            lambda m: f"{m.group(1)}x{m.group(0).count(m.group(1))}",
-            text,
-        )
-
-    decoded = processor.tokenizer.decode(inputs["input_ids"][0])
-    compressed = compress_tokens(decoded)
-
-    formatted = re.sub(r"(<\d+\.\d+ seconds>)", r"\n\1", compressed)
-    print(formatted)

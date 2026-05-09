@@ -281,7 +281,6 @@ if __name__ == "__main__":
     inputs = processor(
         videos=["my_vora_omni/examples/01_dog.mp4"], text=[text], return_tensors="pt"
     )
-    print(list(inputs.keys()))
     print("=== VIDEO ===")
     print(run(inputs))
 

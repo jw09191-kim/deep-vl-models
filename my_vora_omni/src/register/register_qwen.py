@@ -5,13 +5,9 @@ def _set_qwen_vl_decord_backend():
 
         backends = getattr(vision_process, "VIDEO_READER_BACKENDS", None)
         if isinstance(backends, dict) and "decord" in backends:
-            decord_fn = backends.get("decord")
-            # 모든 키를 decord로 교체
-            for key in list(backends.keys()):
-                backends[key] = decord_fn
-            # 순서도 decord 먼저
+            decord_fn = backends.pop("decord")
             vision_process.VIDEO_READER_BACKENDS = OrderedDict(
-                [(k, decord_fn) for k in backends.keys()]
+                [("decord", decord_fn)] + list(backends.items())
             )
     except ImportError:
         pass

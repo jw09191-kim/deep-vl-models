@@ -69,8 +69,9 @@ class Qwen3VJEPAVideoProcessor(BaseVideoProcessor):
 
         if num_frames is None:
             if metadata.fps is None:
-                metadata.fps = self.fps
-            num_frames = int(total_num_frames / metadata.fps * fps)
+                num_frames = total_num_frames
+            else:
+                num_frames = int(total_num_frames / metadata.fps * fps)
             num_frames = min(
                 max(num_frames, self.min_frames), self.max_frames, total_num_frames
             )

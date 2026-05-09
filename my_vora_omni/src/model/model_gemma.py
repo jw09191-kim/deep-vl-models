@@ -85,7 +85,9 @@ class Gemma4VJEPAInnerModel(Gemma4Model):
     def get_video_features(self, pixel_values_videos, video_grid_thw, **kwargs):
         # pixel_values_videos: [sum_T, C, H, W] (from collation) or [N, T, C, H, W]
         if pixel_values_videos.dim() == 5:
-            pixel_values_videos = pixel_values_videos.reshape(-1, *pixel_values_videos.shape[2:])
+            pixel_values_videos = pixel_values_videos.reshape(
+                -1, *pixel_values_videos.shape[2:]
+            )
         tps = self.visual._tubelet_size
         dtype = next(self.visual.parameters()).dtype
         pixel_values_videos = pixel_values_videos.to(dtype=dtype)
@@ -97,15 +99,21 @@ class Gemma4VJEPAInnerModel(Gemma4Model):
         for grid in video_grid_thw:
             t, h, w = grid.tolist()
             T_actual = t * tps
-            frames = pixel_values_videos[offset:offset + T_actual].unsqueeze(0)
+            frames = pixel_values_videos[offset : offset + T_actual].unsqueeze(0)
             embeds = self.visual(frames)  # [1, t*h*w, D]
             if embeds.dim() == 3:
                 embeds = embeds.reshape(-1, embeds.shape[-1])
 
             embeds = embeds.view(t, h, w, -1)
-            embeds = embeds.view(t, h // merge_size, merge_size, w // merge_size, merge_size, -1)
+            embeds = embeds.view(
+                t, h // merge_size, merge_size, w // merge_size, merge_size, -1
+            )
             embeds = embeds.permute(0, 1, 3, 2, 4, 5).contiguous()
-            embeds = embeds.reshape(t, (h // merge_size) * (w // merge_size), merge_size**2 * embeds.shape[-1])
+            embeds = embeds.reshape(
+                t,
+                (h // merge_size) * (w // merge_size),
+                merge_size**2 * embeds.shape[-1],
+            )
             embeds = self.visual.merger(embeds.to(dtype=merger_dtype)).to(dtype=dtype)
             results.append(embeds.view(-1, embeds.shape[-1]))
             offset += T_actual
@@ -132,7 +140,9 @@ class Gemma4VJEPAInnerModel(Gemma4Model):
         **kwargs,
     ):
         if (input_ids is None) ^ (inputs_embeds is not None):
-            raise ValueError("You must specify exactly one of input_ids or inputs_embeds")
+            raise ValueError(
+                "You must specify exactly one of input_ids or inputs_embeds"
+            )
 
         image_mask, video_mask, _ = self.get_placeholder_mask(input_ids, inputs_embeds)
         multimodal_mask = image_mask | video_mask
@@ -161,7 +171,9 @@ class Gemma4VJEPAInnerModel(Gemma4Model):
                 pixel_values, image_grid_thw
             ).pooler_output.to(inputs_embeds.device, inputs_embeds.dtype)
             image_mask_exp = (
-                image_mask.unsqueeze(-1).expand_as(inputs_embeds).to(inputs_embeds.device)
+                image_mask.unsqueeze(-1)
+                .expand_as(inputs_embeds)
+                .to(inputs_embeds.device)
             )
             inputs_embeds = inputs_embeds.masked_scatter(image_mask_exp, image_features)
 
@@ -171,7 +183,9 @@ class Gemma4VJEPAInnerModel(Gemma4Model):
                 pixel_values_videos, video_grid_thw
             ).pooler_output.to(inputs_embeds.device, inputs_embeds.dtype)
             video_mask_exp = (
-                video_mask.unsqueeze(-1).expand_as(inputs_embeds).to(inputs_embeds.device)
+                video_mask.unsqueeze(-1)
+                .expand_as(inputs_embeds)
+                .to(inputs_embeds.device)
             )
             inputs_embeds = inputs_embeds.masked_scatter(video_mask_exp, video_features)
 
@@ -284,7 +298,9 @@ class Gemma4VJEPAModel(Gemma4ForConditionalGeneration):
 
         hidden_states = outputs.last_hidden_state
         slice_indices = (
-            slice(-logits_to_keep, None) if isinstance(logits_to_keep, int) else logits_to_keep
+            slice(-logits_to_keep, None)
+            if isinstance(logits_to_keep, int)
+            else logits_to_keep
         )
         logits = self.lm_head(hidden_states[:, slice_indices, :])
 
@@ -301,7 +317,9 @@ class Gemma4VJEPAModel(Gemma4ForConditionalGeneration):
             if attention_mask is not None:
                 mask = attention_mask[:, -shift_logits.shape[1] :].to(logits.device)
                 shift_logits = shift_logits[mask != 0].contiguous()
-                shift_labels = shift_labels[mask.to(shift_labels.device) != 0].contiguous()
+                shift_labels = shift_labels[
+                    mask.to(shift_labels.device) != 0
+                ].contiguous()
             loss = nn.CrossEntropyLoss()(
                 shift_logits.view(-1, self.config.get_text_config().vocab_size),
                 shift_labels.view(-1).to(shift_logits.device),
@@ -480,7 +498,10 @@ if __name__ == "__main__":
     messages = [
         {
             "role": "user",
-            "content": [{"type": "image"}, {"type": "text", "text": "Describe this image."}],
+            "content": [
+                {"type": "image"},
+                {"type": "text", "text": "Describe this image."},
+            ],
         }
     ]
     text = processor.apply_chat_template(messages, add_generation_prompt=True)
@@ -492,12 +513,25 @@ if __name__ == "__main__":
     messages = [
         {
             "role": "user",
-            "content": [{"type": "video"}, {"type": "text", "text": "Describe this video."}],
+            "content": [
+                {"type": "video"},
+                {"type": "text", "text": "Describe this video."},
+            ],
         }
     ]
     text = processor.apply_chat_template(messages, add_generation_prompt=True)
     inputs = processor(
-        videos=["my_vora_omni/examples/01_dog.mp4"], text=[text], return_tensors="pt", fps=2
+        videos=["my_vora_omni/examples/01_dog.mp4"],
+        text=[text],
+        return_tensors="pt",
+        fps=2,
     )
     print("=== VIDEO ===")
     print(run(inputs))
+
+    inputs = processor(
+        videos=["my_vora_omni/examples/01_dog.mp4"], text=[text], return_tensors="pt"
+    )
+
+    inputs = {k: v.to(device) for k, v in inputs.items() if isinstance(v, torch.Tensor)}
+    model(**inputs)
