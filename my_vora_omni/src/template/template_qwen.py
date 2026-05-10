@@ -47,30 +47,33 @@ class Qwen3_5VJEPATemplate(Qwen3_5Template):
             encoded["image_grid_thw"] = media_inputs["image_grid_thw"]
 
         if inputs.videos:
-            media_token = self.video_token_id
+            n_videos = len(inputs.videos)
             video_kwargs = {
                 k: v
                 for k, v in inputs.mm_processor_kwargs.items()
                 if k in ("fps", "num_frames")
             }
 
-            video_inputs = processor.video_processor(
-                videos=inputs.videos, return_tensors="pt", **video_kwargs
+            split_token = self._tokenize("\n")
+            video_media_inputs = self.processor(
+                text=["\n".join(["<|vision_start|><|video_pad|><|vision_end|>"] * n_videos)],
+                videos=inputs.videos,
+                return_tensors="pt",
+                **video_kwargs,
             )
-            video_grid_thw = video_inputs["video_grid_thw"]
-            merge_size = processor.video_processor.merge_size
+            splited_tokens = self._split_list(
+                video_media_inputs["input_ids"][0].tolist(), split_token
+            )
+            video_media_inputs.pop("input_ids", None)
+            video_media_inputs.pop("attention_mask", None)
 
-            idx_list = findall(input_ids, media_token)
-
-            def _get_video_tokens(i):
-                t, h, w = video_grid_thw[i].tolist()
-                return [media_token] * ((h // merge_size) * (w // merge_size) * t)
+            idx_list = findall(input_ids, self.video_token_id)
 
             input_ids, labels, loss_scale = self._extend_tokens(
-                input_ids, labels, loss_scale, idx_list, _get_video_tokens
+                input_ids, labels, loss_scale, idx_list, lambda i: splited_tokens[i]
             )
-            encoded["pixel_values_videos"] = video_inputs["pixel_values_videos"]
-            encoded["video_grid_thw"] = video_inputs["video_grid_thw"]
+            encoded["pixel_values_videos"] = video_media_inputs["pixel_values_videos"]
+            encoded["video_grid_thw"] = video_media_inputs["video_grid_thw"]
 
         encoded["input_ids"] = input_ids
         encoded["labels"] = labels

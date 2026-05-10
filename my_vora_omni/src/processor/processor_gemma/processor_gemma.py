@@ -126,6 +126,7 @@ class Gemma4VJEPAProcessor(Gemma4Processor):
             text=text,
             return_tensors=return_tensors,
             padding=kwargs.get("padding", False),
+            add_special_tokens=kwargs.get("add_special_tokens", True),
         )
 
         if return_mm_token_type_ids:
