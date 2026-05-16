@@ -1,7 +1,7 @@
 """
 VoRA Qwen3.5 — standalone inference test
 Usage:
-    python -m my_vora_omni.tests.test_hf <checkpoint_path> [--encoder vitl|vitg] [--max_tiles 4]
+    python -m my_vora_omni.tests.test_hf <checkpoint_path> [--encoder vitl|vitg]
 """
 
 import os
@@ -10,33 +10,29 @@ import argparse
 
 import torch
 from my_vora_omni.src.model import (
-    Qwen3_5VJEPALModel,
-    Qwen3_5VJEPAGModel,
-    Qwen3_5VJEPA21BModel,
-    Qwen3_5VJEPA21LModel,
-    Qwen3_5VJEPA21GModel,
-    Gemma4VJEPALModel,
-    Gemma4VJEPAGModel,
-    Gemma4VJEPA21BModel,
-    Gemma4VJEPA21LModel,
-    Gemma4VJEPA21GModel,
-    Lfm2VJEPALModel,
-    Lfm2VJEPAGModel,
-    Lfm2VJEPA21BModel,
-    Lfm2VJEPA21LModel,
-    Lfm2VJEPA21GModel,
+    Qwen3_5VJepa21BModel,
+    Qwen3_5VJepa21LModel,
+    Qwen3_5VJepa21GModel,
+    Gemma4VJepa2LModel,
+    Gemma4VJepa2GModel,
+    Gemma4VJepa21BModel,
+    Gemma4VJepa21LModel,
+    Gemma4VJepa21GModel,
+    Lfm2VLVJepa2LModel,
+    Lfm2VLVJepa2GModel,
+    Lfm2VLVJEPA21BModel,
+    Lfm2VLVJEPA21LModel,
+    Lfm2VLVJEPA21GModel,
 )
 from my_vora_omni.src.processor import (
-    Qwen3VLVJepa2LProcessor,
-    Qwen3VLVJepa2GProcessor,
     Qwen3VLVJepa21BProcessor,
     Qwen3VLVJepa21LProcessor,
     Qwen3VLVJepa21GProcessor,
     Gemma4VJepa2LProcessor,
     Gemma4VJepa2GProcessor,
-    Gemma4VJEPA21BProcessor,
-    Gemma4VJEPA21LProcessor,
-    Gemma4VJEPA21GProcessor,
+    Gemma4VJepa21BProcessor,
+    Gemma4VJepa21LProcessor,
+    Gemma4VJepa21GProcessor,
     Lfm2VLVJepa2LProcessor,
     Lfm2VLVJepa2GProcessor,
     Lfm2VLVJEPA21BProcessor,
@@ -48,27 +44,25 @@ from my_vora_omni.src.processor import (
 def load_model(model_id: str, encoder: str = "vitl", device: str = "cuda"):
     if "qwen" in model_id:
         MODEL_MAP = {
-            "vitl": (Qwen3_5VJEPALModel, Qwen3VLVJepa2LProcessor),
-            "vitg": (Qwen3_5VJEPAGModel, Qwen3VLVJepa2GProcessor),
-            "vjepa21b": (Qwen3_5VJEPA21BModel, Qwen3VLVJepa21BProcessor),
-            "vjepa21l": (Qwen3_5VJEPA21LModel, Qwen3VLVJepa21LProcessor),
-            "vjepa21g": (Qwen3_5VJEPA21GModel, Qwen3VLVJepa21GProcessor),
+            "vjepa21b": (Qwen3_5VJepa21BModel, Qwen3VLVJepa21BProcessor),
+            "vjepa21l": (Qwen3_5VJepa21LModel, Qwen3VLVJepa21LProcessor),
+            "vjepa21g": (Qwen3_5VJepa21GModel, Qwen3VLVJepa21GProcessor),
         }
     elif "gemma" in model_id:
         MODEL_MAP = {
-            "vitl": (Gemma4VJEPALModel, Gemma4VJepa2LProcessor),
-            "vitg": (Gemma4VJEPAGModel, Gemma4VJepa2GProcessor),
-            "vjepa21b": (Gemma4VJEPA21BModel, Gemma4VJEPA21BProcessor),
-            "vjepa21l": (Gemma4VJEPA21LModel, Gemma4VJEPA21LProcessor),
-            "vjepa21g": (Gemma4VJEPA21GModel, Gemma4VJEPA21GProcessor),
+            "vitl": (Gemma4VJepa2LModel, Gemma4VJepa2LProcessor),
+            "vitg": (Gemma4VJepa2GModel, Gemma4VJepa2GProcessor),
+            "vjepa21b": (Gemma4VJepa21BModel, Gemma4VJepa21BProcessor),
+            "vjepa21l": (Gemma4VJepa21LModel, Gemma4VJepa21LProcessor),
+            "vjepa21g": (Gemma4VJepa21GModel, Gemma4VJepa21GProcessor),
         }
     else:
         MODEL_MAP = {
-            "vitl": (Lfm2VJEPALModel, Lfm2VLVJepa2LProcessor),
-            "vitg": (Lfm2VJEPAGModel, Lfm2VLVJepa2GProcessor),
-            "vjepa21b": (Lfm2VJEPA21BModel, Lfm2VLVJEPA21BProcessor),
-            "vjepa21l": (Lfm2VJEPA21LModel, Lfm2VLVJEPA21LProcessor),
-            "vjepa21g": (Lfm2VJEPA21GModel, Lfm2VLVJEPA21GProcessor),
+            "vitl": (Lfm2VLVJepa2LModel, Lfm2VLVJepa2LProcessor),
+            "vitg": (Lfm2VLVJepa2GModel, Lfm2VLVJepa2GProcessor),
+            "vjepa21b": (Lfm2VLVJEPA21BModel, Lfm2VLVJEPA21BProcessor),
+            "vjepa21l": (Lfm2VLVJEPA21LModel, Lfm2VLVJEPA21LProcessor),
+            "vjepa21g": (Lfm2VLVJEPA21GModel, Lfm2VLVJEPA21GProcessor),
         }
 
     if encoder not in MODEL_MAP:
@@ -156,22 +150,7 @@ def main():
     )
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--max_new_tokens", type=int, default=256)
-    parser.add_argument(
-        "--nframes",
-        type=int,
-        default=32,
-        help="Max video frames (must match FPS_MAX_FRAMES used at training)",
-    )
-    parser.add_argument(
-        "--max_tiles",
-        type=int,
-        default=1,
-        help="Max image tiles (sets IMAGE_MAX_TILES environment variable)",
-    )
     args = parser.parse_args()
-
-    os.environ["FPS_MAX_FRAMES"] = str(args.nframes)
-    os.environ["IMAGE_MAX_TILES"] = str(args.max_tiles)
 
     print(f"Loading model from {args.checkpoint} (encoder={args.encoder})...")
     model, processor = load_model(args.checkpoint, args.encoder, device=args.device)
@@ -185,13 +164,13 @@ def main():
         messages = [
             {
                 "role": "system",
-                "content": ("You are a precise video analysis assistant. "),
+                "content": [{"type": "text", "text": "You are a helpful assistant."}],
             },
             {
                 "role": "user",
                 "content": [
-                    {"type": "video", "video": video_path, "nframes": args.nframes},
-                    {"type": "text", "text": "Describe this video."},
+                    {"type": "video", "video": video_path},
+                    {"type": "text", "text": "Describe this video in details."},
                 ],
             },
         ]

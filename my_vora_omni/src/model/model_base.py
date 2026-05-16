@@ -36,6 +36,11 @@ class VJEPA2VisualModule(nn.Module):
         for param in self.encoder.parameters():
             param.requires_grad = False
 
+        # VJEPA2.1 forward always uses bfloat16 autocast; cast encoder upfront
+        # so Conv3d weight/bias dtype matches the autocast input dtype.
+        if is_v21:
+            self.encoder.to(dtype=torch.bfloat16)
+
     @property
     def dtype(self):
         return next(self.merger.parameters()).dtype

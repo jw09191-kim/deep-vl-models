@@ -80,9 +80,6 @@ class Qwen3_5VJEPATemplate(Qwen3_5Template):
         encoded["loss_scale"] = loss_scale
         return encoded
 
-    def _get_position_ids(self, inputs: Dict[str, Any]) -> Dict[str, Any]:
-        return {}
-
     def _post_encode(self, model, inputs: Dict[str, Any]) -> Dict[str, Any]:
         return inputs
 

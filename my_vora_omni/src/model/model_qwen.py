@@ -120,11 +120,54 @@ class Qwen3_5VJEPAModel(Qwen3_5ForConditionalGeneration):
 
     @classmethod
     def from_pretrained(cls, pretrained_model_name_or_path, *model_args, **kwargs):
+        merger_state = cls._extract_merger_state(pretrained_model_name_or_path)
         model = super().from_pretrained(pretrained_model_name_or_path, *model_args, **kwargs)
-        model.model.visual = cls._load_visual(
+        visual = cls._load_visual(
             model.config.vision_config, model.config.text_config.hidden_size
         )
+        if merger_state:
+            visual.merger.load_state_dict(merger_state, strict=False)
+        try:
+            target_device = model.lm_head.weight.device
+            if str(target_device) != "meta":
+                visual.to(device=target_device)
+        except Exception:
+            pass
+        model.model.visual = visual
         return model
+
+    @classmethod
+    def _extract_merger_state(cls, model_dir):
+        """Extract visual.merger weights from checkpoint (pre-load before super ignores them)."""
+        import json
+        from pathlib import Path
+        model_dir = Path(model_dir)
+        prefix = "model.visual.merger."
+
+        def _collect(weights):
+            return {k[len(prefix):]: v for k, v in weights.items() if k.startswith(prefix)}
+
+        try:
+            index_file = model_dir / "model.safetensors.index.json"
+            if index_file.exists():
+                from safetensors.torch import load_file
+                with open(index_file) as f:
+                    weight_map = json.load(f)["weight_map"]
+                shards = {v for k, v in weight_map.items() if k.startswith(prefix)}
+                result = {}
+                for shard in shards:
+                    result.update(_collect(load_file(model_dir / shard)))
+                return result
+            single = model_dir / "model.safetensors"
+            if single.exists():
+                from safetensors.torch import load_file
+                return _collect(load_file(single))
+            bin_file = model_dir / "pytorch_model.bin"
+            if bin_file.exists():
+                return _collect(torch.load(bin_file, map_location="cpu", weights_only=True))
+        except Exception:
+            pass
+        return {}
 
     @classmethod
     def _load_visual(cls, vcfg, llm_dim):

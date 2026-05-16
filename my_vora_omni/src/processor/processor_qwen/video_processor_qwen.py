@@ -13,7 +13,7 @@ from transformers.video_utils import (
     load_video,
 )
 
-from my_vora_omni.src.processor.processor_base import VoRAVisionConfig
+from my_vora_omni.src.config.config import VoRAVisionConfig
 
 
 class Qwen3VJEPAVideoProcessorKwargs(VideosKwargs, total=False):
@@ -40,11 +40,11 @@ class Qwen3VJEPAVideoProcessor(BaseVideoProcessor):
 
     def __init__(self, **kwargs: Unpack[Qwen3VJEPAVideoProcessorKwargs]):
         cfg = self.VISION_CONFIG
-        kwargs["image_mean"] = cfg.MEAN
-        kwargs["image_std"] = cfg.STD
+        kwargs["image_mean"] = cfg.image_mean
+        kwargs["image_std"] = cfg.image_std
         kwargs["patch_size"] = cfg.patch_size
         kwargs["temporal_patch_size"] = cfg.tubelet_size
-        kwargs["merge_size"] = cfg.MERGE_SIZE
+        kwargs["merge_size"] = cfg.merge_size
         kwargs["size"] = {"height": cfg.image_size, "width": cfg.image_size}
         super().__init__(**kwargs)
         self.max_frames = (
@@ -157,7 +157,7 @@ class Qwen3VJEPAVideoProcessor(BaseVideoProcessor):
         processed_videos = reorder_videos(processed_grouped, grouped_videos_index)
         processed_grids_ordered = reorder_videos(processed_grids, grouped_videos_index)
 
-        pixel_values_videos = torch.stack(processed_videos, dim=0)  # [N, T, C, H, W]
+        pixel_values_videos = torch.cat(processed_videos, dim=0)   # [total_frames, C, H, W]
         video_grid_thw = torch.tensor(processed_grids_ordered, dtype=torch.long)
 
         return BatchFeature(
@@ -167,14 +167,6 @@ class Qwen3VJEPAVideoProcessor(BaseVideoProcessor):
             },
             tensor_type=return_tensors,
         )
-
-
-class Qwen3VJepa2LVideoProcessor(Qwen3VJEPAVideoProcessor):
-    VISION_CONFIG = VoRAVisionConfig("facebook/vjepa2-vitl-fpc64-256")
-
-
-class Qwen3VJepa2GVideoProcessor(Qwen3VJEPAVideoProcessor):
-    VISION_CONFIG = VoRAVisionConfig("facebook/vjepa2-vitg-fpc64-256")
 
 
 class Qwen3VJepa21BVideoProcessor(Qwen3VJEPAVideoProcessor):
@@ -190,8 +182,6 @@ class Qwen3VJepa21GVideoProcessor(Qwen3VJEPAVideoProcessor):
 
 
 __all__ = [
-    "Qwen3VJepa2LVideoProcessor",
-    "Qwen3VJepa2GVideoProcessor",
     "Qwen3VJepa21BVideoProcessor",
     "Qwen3VJepa21LVideoProcessor",
     "Qwen3VJepa21GVideoProcessor",
@@ -199,13 +189,14 @@ __all__ = [
 
 
 if __name__ == "__main__":
-    processor = Qwen3VJepa21BVideoProcessor.from_pretrained("Qwen/Qwen3.5-0.8B")
+    VID = "my_vora_omni/examples/01_dog.mp4"
+    proc = Qwen3VJepa21BVideoProcessor()
 
-    result = processor(
-        videos=["my_vora_omni/examples/01_dog.mp4", "my_vora_omni/examples/01_dog.mp4"],
-        return_tensors="pt",
-        fps=2,
-    )
+    result = proc(videos=[VID, VID], return_tensors="pt", fps=2)
+    pv   = result["pixel_values_videos"]
+    grid = result["video_grid_thw"]
 
-    print("pixel_values_videos:", result["pixel_values_videos"].shape)
-    print("video_grid_thw:", result["video_grid_thw"])
+    print("pixel_values_videos:", pv.shape)   # expected [total_frames, 3, 384, 384]
+    print("video_grid_thw     :", grid)        # expected [[grid_t, 24, 24], ...]
+    assert pv.dim() == 4, f"FAIL: expected 4D, got {pv.dim()}D"
+    print("[PASS] 4D output confirmed")

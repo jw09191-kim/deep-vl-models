@@ -2,44 +2,10 @@ import os
 import math
 import torch
 
-from transformers import AutoConfig
 from transformers.image_utils import SizeDict
 from transformers.image_processing_utils import BatchFeature
 
-
-VJEPA21_CONFIGS = {
-    "vjepa2_1_vit_base_384": dict(
-        image_size=384, patch_size=16, tubelet_size=2, hidden_size=768
-    ),
-    "vjepa2_1_vit_large_384": dict(
-        image_size=384, patch_size=16, tubelet_size=2, hidden_size=1024
-    ),
-    "vjepa2_1_vit_giant_384": dict(
-        image_size=384, patch_size=16, tubelet_size=2, hidden_size=1408
-    ),
-}
-
-
-class VoRAVisionConfig:
-    MEAN = [0.485, 0.456, 0.406]
-    STD = [0.229, 0.224, 0.225]
-    MERGE_SIZE = 2
-
-    def __init__(self, vision_model_id: str):
-        if vision_model_id in VJEPA21_CONFIGS:
-            cfg = VJEPA21_CONFIGS[vision_model_id]
-            self.vision_model_id = vision_model_id
-            self.image_size = cfg["image_size"]
-            self.patch_size = cfg["patch_size"]
-            self.tubelet_size = cfg["tubelet_size"]
-            self.hidden_size = cfg["hidden_size"]
-        else:
-            cfg = AutoConfig.from_pretrained(vision_model_id)
-            self.vision_model_id = vision_model_id
-            self.image_size = cfg.image_size
-            self.patch_size = cfg.patch_size
-            self.tubelet_size = cfg.tubelet_size
-            self.hidden_size = cfg.hidden_size
+from my_vora_omni.src.config.config import VoRAVisionConfig
 
 
 def _select_tile_layout(orig_h: int, orig_w: int, max_tiles: int):
@@ -104,8 +70,9 @@ class VJEPAImageMixin:
                 .contiguous()
                 .reshape(n_tiles, C, self.image_size, self.image_size)
             )
-            # tubelet 차원 추가: [n_tiles, tubelet_size, C, H, W]
+            # tubelet 차원 추가 후 flatten: [n_tiles*tubelet_size, C, H, W]
             tiles = tiles.unsqueeze(1).repeat(1, self.tubelet_size, 1, 1, 1)
+            tiles = tiles.view(-1, *tiles.shape[2:])
 
             h_total = h_patch * n_rows
             w_total = h_patch * n_cols
@@ -169,12 +136,12 @@ class VJEPAVideoMixin:
             ).view(1, 3, 1, 1)
             frames = (frames - mean) / std
 
-            # 공간 타일 분할: [n_tiles, T, C, 384, 384]
+            # 공간 타일 분할: [n_tiles*T, C, 384, 384]
             tiles = frames.view(T, C, n_rows, self.image_size, n_cols, self.image_size)
             tiles = tiles.permute(
                 2, 4, 0, 1, 3, 5
             ).contiguous()  # [n_rows, n_cols, T, C, 384, 384]
-            tiles = tiles.reshape(n_tiles, T, C, self.image_size, self.image_size)
+            tiles = tiles.reshape(n_tiles * T, C, self.image_size, self.image_size)
 
             grid_t = T // self.tubelet_size
             h_total = h_patch * n_rows

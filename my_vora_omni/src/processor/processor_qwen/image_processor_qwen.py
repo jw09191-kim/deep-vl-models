@@ -11,7 +11,7 @@ from transformers.image_utils import (
 from transformers.processing_utils import ImagesKwargs, Unpack
 from transformers.utils import TensorType
 
-from my_vora_omni.src.processor.processor_base import VoRAVisionConfig
+from my_vora_omni.src.config.config import VoRAVisionConfig
 
 
 class Qwen3VJEPAImageProcessorKwargs(ImagesKwargs, total=False):
@@ -34,10 +34,10 @@ class Qwen3VJEPAImageProcessor(TorchvisionBackend):
 
     def __init__(self, **kwargs: Unpack[Qwen3VJEPAImageProcessorKwargs]):
         cfg = self.VISION_CONFIG
-        kwargs["image_mean"] = cfg.MEAN
-        kwargs["image_std"] = cfg.STD
+        kwargs["image_mean"] = cfg.image_mean
+        kwargs["image_std"] = cfg.image_std
         kwargs["patch_size"] = cfg.patch_size
-        kwargs["merge_size"] = cfg.MERGE_SIZE
+        kwargs["merge_size"] = cfg.merge_size
         kwargs["temporal_patch_size"] = cfg.tubelet_size
         kwargs["size"] = {"height": cfg.image_size, "width": cfg.image_size}
         super().__init__(**kwargs)
@@ -107,21 +107,13 @@ class Qwen3VJEPAImageProcessor(TorchvisionBackend):
         processed_images = reorder_images(processed_grouped, grouped_images_index)
         processed_grids_ordered = reorder_images(processed_grids, grouped_images_index)
 
-        pixel_values = torch.stack(processed_images, dim=0)
+        pixel_values = torch.cat(processed_images, dim=0)   # [N*T, C, H, W]
         image_grid_thw = torch.tensor(processed_grids_ordered, dtype=torch.long)
 
         return BatchFeature(
             data={"pixel_values": pixel_values, "image_grid_thw": image_grid_thw},
             tensor_type=return_tensors,
         )
-
-
-class Qwen3VJepa2LImageProcessor(Qwen3VJEPAImageProcessor):
-    VISION_CONFIG = VoRAVisionConfig("facebook/vjepa2-vitl-fpc64-256")
-
-
-class Qwen3VJepa2GImageProcessor(Qwen3VJEPAImageProcessor):
-    VISION_CONFIG = VoRAVisionConfig("facebook/vjepa2-vitg-fpc64-256")
 
 
 class Qwen3VJepa21BImageProcessor(Qwen3VJEPAImageProcessor):
@@ -137,8 +129,6 @@ class Qwen3VJepa21GImageProcessor(Qwen3VJEPAImageProcessor):
 
 
 __all__ = [
-    "Qwen3VJepa2LImageProcessor",
-    "Qwen3VJepa2GImageProcessor",
     "Qwen3VJepa21BImageProcessor",
     "Qwen3VJepa21LImageProcessor",
     "Qwen3VJepa21GImageProcessor",
@@ -148,10 +138,15 @@ __all__ = [
 if __name__ == "__main__":
     from PIL import Image
 
-    processor = Qwen3VJepa2LImageProcessor.from_pretrained("Qwen/Qwen3.5-0.8B")
+    IMG = "my_vora_omni/examples/01_dog.jpg"
+    proc = Qwen3VJepa21BImageProcessor()
 
-    image = Image.open("my_vora_omni/examples/01_dog.jpg")
-    result = processor(images=[image], return_tensors="pt")
+    img = Image.open(IMG)
+    result = proc(images=[img, img], return_tensors="pt")
+    pv   = result["pixel_values"]
+    grid = result["image_grid_thw"]
 
-    print("pixel_values:", result["pixel_values"].shape)
-    print("image_grid_thw:", result["image_grid_thw"])
+    print("pixel_values :", pv.shape)    # expected [N*T, 3, 384, 384]
+    print("image_grid_thw:", grid)       # expected [[1, 24, 24], [1, 24, 24]]
+    assert pv.dim() == 4, f"FAIL: expected 4D, got {pv.dim()}D"
+    print("[PASS] 4D output confirmed")
