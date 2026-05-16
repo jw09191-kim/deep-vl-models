@@ -1,18 +1,20 @@
-import os
-import glob
 from torch import nn
-from safetensors import safe_open
-
 import torch
-from transformers import AutoModel, Qwen3_5ForConditionalGeneration, Qwen3_5Model
+from transformers import Qwen3_5ForConditionalGeneration, Qwen3_5Model
 from transformers.modeling_outputs import BaseModelOutputWithPooling
 from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5TextModel
 
 from my_vora_omni.src.model.model_base import VJEPA2VisualModule
-from my_vora_omni.src.processor.processor_base import *
+from my_vora_omni.src.config.config_qwen import (
+    VoRAQwen3_5Config,
+    VoRAQwen3_5VJepa21BConfig,
+    VoRAQwen3_5VJepa21LConfig,
+    VoRAQwen3_5VJepa21GConfig,
+)
 
 
 class Qwen3_5VJEPAInnerModel(Qwen3_5Model):
+    _keys_to_ignore_on_load_missing = [r"^visual\."]
     _keys_to_ignore_on_load_unexpected = [r"^visual\."]
 
     def __init__(self, config):
@@ -23,21 +25,12 @@ class Qwen3_5VJEPAInnerModel(Qwen3_5Model):
         self.rope_deltas = None
         self.post_init()
 
-    def compute_3d_position_ids(
-        self,
-        input_ids=None,
-        inputs_embeds=None,
-        image_grid_thw=None,
-        video_grid_thw=None,
-        attention_mask=None,
-        past_key_values=None,
-        mm_token_type_ids=None,
-    ):
-        return None
-
     def get_image_features(self, pixel_values, image_grid_thw, **kwargs):
         dtype = next(self.visual.parameters()).dtype
         pixel_values = pixel_values.to(dtype=dtype)
+        # VJEPA2.1 expects [B, T, C, H, W]; reshape from [N*T, C, H, W]
+        tps = self.visual._tubelet_size
+        pixel_values = pixel_values.reshape(-1, tps, *pixel_values.shape[1:])
         image_embeds = self.visual(pixel_values)  # [N, patches, D]
 
         if image_embeds.dim() == 3:
@@ -113,7 +106,7 @@ class Qwen3_5VJEPAInnerModel(Qwen3_5Model):
 
 
 class Qwen3_5VJEPAModel(Qwen3_5ForConditionalGeneration):
-    VISION_CONFIG: VoRAVisionConfig = None
+    config_class = VoRAQwen3_5Config
 
     def __init__(self, config):
         super(Qwen3_5ForConditionalGeneration, self).__init__(config)
@@ -125,168 +118,172 @@ class Qwen3_5VJEPAModel(Qwen3_5ForConditionalGeneration):
         )
         self.post_init()
 
-    def _prepare_position_ids_for_generation(self, inputs_tensor, model_kwargs):
-        from transformers.generation.utils import GenerationMixin
-
-        return GenerationMixin._prepare_position_ids_for_generation(
-            self, inputs_tensor, model_kwargs
+    @classmethod
+    def from_pretrained(cls, pretrained_model_name_or_path, *model_args, **kwargs):
+        model = super().from_pretrained(pretrained_model_name_or_path, *model_args, **kwargs)
+        model.model.visual = cls._load_visual(
+            model.config.vision_config, model.config.text_config.hidden_size
         )
+        return model
 
     @classmethod
-    def _load_visual(cls, merge_size, llm_dim, device, dtype):
-        cfg = cls.VISION_CONFIG
-        if cfg.vision_model_id in VJEPA21_CONFIGS:
-            encoder, _ = torch.hub.load("facebookresearch/vjepa2", cfg.vision_model_id)
-        else:
-            vjepa2 = AutoModel.from_pretrained(cfg.vision_model_id)
-            encoder = vjepa2.encoder
-
+    def _load_visual(cls, vcfg, llm_dim):
+        encoder, _ = torch.hub.load("facebookresearch/vjepa2", vcfg.vision_model_id)
         visual = VJEPA2VisualModule(
             encoder,
-            cfg.hidden_size,
-            merge_size,
+            vcfg.hidden_size,
+            vcfg.merge_size,
             llm_dim,
-            patches_per_side=cfg.image_size // cfg.patch_size,
-            is_v21=cfg.vision_model_id in VJEPA21_CONFIGS,
-        ).to(device=device, dtype=dtype)
-        visual._tubelet_size = cfg.tubelet_size
-        return visual
-
-    @classmethod
-    def from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs):
-        kwargs.setdefault("ignore_mismatched_sizes", True)
-        model = super().from_pretrained(pretrained_model_name_or_path, *args, **kwargs)
-
-        merge_size = cls.VISION_CONFIG.MERGE_SIZE
-        llm_dim = model.config.text_config.hidden_size
-        device = next(model.parameters()).device
-        dtype = next(model.parameters()).dtype
-
-        visual = cls._load_visual(merge_size, llm_dim, device, dtype)
-
-        safetensor_files = glob.glob(
-            os.path.join(pretrained_model_name_or_path, "*.safetensors")
+            patches_per_side=vcfg.image_size // vcfg.patch_size,
+            is_v21=True,
         )
-        if safetensor_files:
-            visual_state = {}
-            for ckpt_file in safetensor_files:
-                with safe_open(ckpt_file, framework="pt") as f:
-                    for k in f.keys():
-                        for prefix in ("model.visual.", "model.language_model.visual."):
-                            if k.startswith(prefix):
-                                new_k = k.replace(prefix, "")
-                                visual_state[new_k] = f.get_tensor(k).to(
-                                    device=device, dtype=dtype
-                                )
-            if visual_state:
-                missing, unexpected = visual.load_state_dict(visual_state, strict=False)
-                print(
-                    f"Visual weights loaded: {len(visual_state)} keys, missing: {len(missing)}"
-                )
-
-        model.model.visual = visual
-        return model
+        visual._tubelet_size = vcfg.tubelet_size
+        return visual
 
 
 class Qwen3_5VJepa21BModel(Qwen3_5VJEPAModel):
-    VISION_CONFIG = VoRAVisionConfig("vjepa2_1_vit_base_384")
+    config_class = VoRAQwen3_5VJepa21BConfig
 
 
 class Qwen3_5VJepa21LModel(Qwen3_5VJEPAModel):
-    VISION_CONFIG = VoRAVisionConfig("vjepa2_1_vit_large_384")
+    config_class = VoRAQwen3_5VJepa21LConfig
 
 
 class Qwen3_5VJepa21GModel(Qwen3_5VJEPAModel):
-    VISION_CONFIG = VoRAVisionConfig("vjepa2_1_vit_giant_384")
-
-
-class Qwen3_5VJepa2LModel(Qwen3_5VJEPAModel):
-    VISION_CONFIG = VoRAVisionConfig("facebook/vjepa2-vitl-fpc64-256")
-
-
-class Qwen3_5VJepa2GModel(Qwen3_5VJEPAModel):
-    VISION_CONFIG = VoRAVisionConfig("facebook/vjepa2-vitg-fpc64-256")
+    config_class = VoRAQwen3_5VJepa21GConfig
 
 
 __all__ = [
-    "VJEPA2VisualModule",
     "Qwen3_5VJEPAInnerModel",
     "Qwen3_5VJEPAModel",
     "Qwen3_5VJepa21BModel",
     "Qwen3_5VJepa21LModel",
     "Qwen3_5VJepa21GModel",
-    "Qwen3_5VJepa2LModel",
-    "Qwen3_5VJepa2GModel",
 ]
 
 
 if __name__ == "__main__":
-    from PIL import Image
-    from my_vora_omni.src.processor.processor_qwen import *
-    from my_vora_omni.src.model.model_qwen import *
+    # VJEPA2.1 Base: patch=16, image=384, tubelet=2, merge=2
+    #   image : 1×12×12 = 144 tokens  (grid_thw [1,24,24])
+    #   video : 8×12×12 = 1152 tokens (grid_thw [8,24,24], 16 frames)
+    PATCH   = 16
+    IMG_SZ  = 384
+    MERGE   = 2
+    TUBELET = 2
 
-    device = "cuda"
+    SPATIAL   = IMG_SZ // PATCH            # 24  (pre-merge side)
+    SPAT_TOK  = (SPATIAL // MERGE) ** 2    # 144 (merged spatial tokens)
+    N_FRAMES  = 16
+    T_PATCHES = N_FRAMES // TUBELET        # 8   (temporal patches)
+    N_VID_TOK = T_PATCHES * SPAT_TOK       # 1152
 
-    processor = Qwen3VLVJepa21BProcessor.from_pretrained("Qwen/Qwen3.5-0.8B")
     model = Qwen3_5VJepa21BModel.from_pretrained(
         "Qwen/Qwen3.5-0.8B", torch_dtype=torch.bfloat16
     )
-    model = model.to(device)
     model.eval()
 
-    def run(inputs, max_new_tokens=64):
-        inputs = {
-            k: v.to(device) if isinstance(v, torch.Tensor) else v
-            for k, v in inputs.items()
-        }
+    IMG_TOK_ID = model.config.image_token_id   # 248056
+    VID_TOK_ID = getattr(model.config, "video_token_id", IMG_TOK_ID)
+
+    def _run(label, input_ids, mm_token_type_ids, expected_seq, **media_kwargs):
+        seq_len = input_ids.shape[1]
+        assert seq_len == expected_seq, f"{label}: expected seq={expected_seq}, got {seq_len}"
         with torch.no_grad():
-            output_ids = model.generate(
-                **inputs,
-                max_new_tokens=max_new_tokens,
-                do_sample=False,
-                repetition_penalty=1.05,
+            out = model(
+                input_ids=input_ids,
+                attention_mask=torch.ones(1, seq_len, dtype=torch.long),
+                mm_token_type_ids=mm_token_type_ids,
+                **media_kwargs,
             )
-        generated = [
-            out[len(inp) :] for inp, out in zip(inputs["input_ids"], output_ids)
-        ]
-        return processor.tokenizer.batch_decode(generated, skip_special_tokens=True)
+        shape = out.logits.shape
+        assert shape == (1, expected_seq, model.config.text_config.vocab_size), \
+            f"{label}: unexpected logits shape {shape}"
+        print(f"[PASS] {label}  logits={list(shape)}")
 
-    # image
-    image = Image.open("my_vora_omni/examples/01_dog.jpg")
-    messages = [
-        {
-            "role": "user",
-            "content": [
-                {"type": "image"},
-                {"type": "text", "text": "Describe this image."},
-            ],
-        }
-    ]
-    text = processor.apply_chat_template(messages, add_generation_prompt=True)
-    inputs = processor(images=[image], text=[text], return_tensors="pt")
-    print("=== IMAGE ===")
-    print(run(inputs))
+    def _gen(label, input_ids, mm_token_type_ids, max_new=3, **media_kwargs):
+        seq_len = input_ids.shape[1]
+        with torch.no_grad():
+            out = model.generate(
+                input_ids=input_ids,
+                attention_mask=torch.ones(1, seq_len, dtype=torch.long),
+                mm_token_type_ids=mm_token_type_ids,
+                max_new_tokens=max_new,
+                do_sample=False,
+                **media_kwargs,
+            )
+        expected = (1, seq_len + max_new)
+        assert tuple(out.shape) == expected, f"{label}: expected {expected}, got {tuple(out.shape)}"
+        print(f"[PASS] {label}  generated={list(out.shape)}")
 
-    # video
-    messages = [
-        {
-            "role": "user",
-            "content": [
-                {"type": "video"},
-                {"type": "text", "text": "Describe this video."},
-            ],
-        }
-    ]
-    text = processor.apply_chat_template(messages, add_generation_prompt=True)
-    inputs = processor(
-        videos=["my_vora_omni/examples/01_dog.mp4"], text=[text], return_tensors="pt"
+    # ------------------------------------------------------------------
+    # Test 1 — Image only
+    # [BOS, img×144, text×5] = 150 tokens
+    # ------------------------------------------------------------------
+    N = 1 + SPAT_TOK + 5
+    ids = torch.cat([
+        torch.tensor([[1]]),
+        torch.full((1, SPAT_TOK), IMG_TOK_ID),
+        torch.randint(100, 1000, (1, 5)),
+    ], dim=1)
+    ttids = torch.zeros(1, N, dtype=torch.int)
+    ttids[0, 1 : 1 + SPAT_TOK] = 1
+
+    img_media = dict(
+        pixel_values=torch.randn(TUBELET, 3, IMG_SZ, IMG_SZ, dtype=torch.bfloat16),
+        image_grid_thw=torch.tensor([[1, SPATIAL, SPATIAL]]),
     )
-    print("=== VIDEO ===")
-    print(run(inputs))
+    _run("image-only", ids, ttids, N, **img_media)
+    _gen("image-only", ids, ttids, **img_media)
 
-    inputs = processor(
-        videos=["my_vora_omni/examples/01_dog.mp4"], text=[text], return_tensors="pt"
+    # Qwen3.5는 video를 timestamp로 프레임 단위로 분리:
+    # get_rope_index가 [[T,H,W]] → [[1,H,W]]×T 로 확장 후 type=2 그룹마다 1개씩 소비.
+    # → type=2 토큰을 T개의 독립 그룹으로 끊어야 함.
+    SEP = getattr(model.config, "vision_start_token_id", 1)
+    FRAME_LEN = 1 + SPAT_TOK          # separator(0) + video_tokens(2)
+
+    # ------------------------------------------------------------------
+    # Test 2 — Video only
+    # [BOS(0), (sep+vid×144)×8, text×5] = 1 + 8×145 + 5 = 1166 tokens
+    # ------------------------------------------------------------------
+    frame = torch.cat([torch.full((1, 1), SEP), torch.full((1, SPAT_TOK), VID_TOK_ID)], dim=1)
+    vid_seq = frame.repeat(1, T_PATCHES)                   # [1, 8*145=1160]
+    N = 1 + T_PATCHES * FRAME_LEN + 5
+    ids = torch.cat([torch.tensor([[1]]), vid_seq, torch.randint(100, 1000, (1, 5))], dim=1)
+    ttids = torch.zeros(1, N, dtype=torch.int)
+    for i in range(T_PATCHES):
+        start = 1 + i * FRAME_LEN + 1     # BOS + i frames + skip separator
+        ttids[0, start : start + SPAT_TOK] = 2
+
+    vid_media = dict(
+        pixel_values_videos=torch.randn(N_FRAMES, 3, IMG_SZ, IMG_SZ, dtype=torch.bfloat16),
+        video_grid_thw=torch.tensor([[T_PATCHES, SPATIAL, SPATIAL]]),
     )
+    _run("video-only", ids, ttids, N, **vid_media)
+    _gen("video-only", ids, ttids, **vid_media)
 
-    inputs = {k: v.to(device) for k, v in inputs.items() if isinstance(v, torch.Tensor)}
-    model(**inputs)
+    # ------------------------------------------------------------------
+    # Test 3 — Image + Video combined
+    # [BOS(0), img×144(1), (sep+vid×144)×8, text×5] = 1 + 144 + 8×145 + 5 = 1310 tokens
+    # ------------------------------------------------------------------
+    N = 1 + SPAT_TOK + T_PATCHES * FRAME_LEN + 5
+    ids = torch.cat([
+        torch.tensor([[1]]),
+        torch.full((1, SPAT_TOK), IMG_TOK_ID),
+        vid_seq,
+        torch.randint(100, 1000, (1, 5)),
+    ], dim=1)
+    ttids = torch.zeros(1, N, dtype=torch.int)
+    ttids[0, 1 : 1 + SPAT_TOK] = 1                        # image
+    vid_offset = 1 + SPAT_TOK
+    for i in range(T_PATCHES):
+        start = vid_offset + i * FRAME_LEN + 1
+        ttids[0, start : start + SPAT_TOK] = 2             # each video frame
+
+    combined_media = dict(
+        pixel_values=torch.randn(TUBELET, 3, IMG_SZ, IMG_SZ, dtype=torch.bfloat16),
+        image_grid_thw=torch.tensor([[1, SPATIAL, SPATIAL]]),
+        pixel_values_videos=torch.randn(N_FRAMES, 3, IMG_SZ, IMG_SZ, dtype=torch.bfloat16),
+        video_grid_thw=torch.tensor([[T_PATCHES, SPATIAL, SPATIAL]]),
+    )
+    _run("image+video", ids, ttids, N, **combined_media)
+    _gen("image+video", ids, ttids, **combined_media)

@@ -1,0 +1,1 @@
+from transformers import Qwen3_5ForConditionalGeneration, Qwen3_5Model

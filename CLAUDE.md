@@ -120,3 +120,19 @@ Assuming channels are the first dimension.
 - 가설: Gemma4 비디오 프로세서 호출 시 `pixel_values`(이미지용)가 빈 값으로 함께 전달되어 HF 이미지 처리 유틸리티가 `[0, 3, 1, 1]` 형태의 빈 텐서를 처리하려다 워닝 발생 가능성
 - `Qwen3VLVideoProcessor.__call__()`이 내부적으로 이미지 처리 경로를 함께 실행하는 경우 확인 필요
 - `-W error::UserWarning`으로 정확한 스택 트레이스 확인 권장
+
+
+**작업 계획**: `~/.claude/plans/vora-vjepa2-reactive-book.md`
+
+  **진행 상태**:
+  - [x] config.py 설계 완료
+  - [ ] `my_vora_omni/src/config.py` 구현
+  - [ ] `my_vora_omni/src/model.py` 구현
+  - [ ] `my_vora_omni/src/processor.py` 구현
+  - [ ] `my_vora_omni/src/builder.py` 구현
+  - [ ] `my_vora_omni/src/register.py` (AutoClass 등록)
+
+  **핵심 설계**:
+  - `VoRAVisionConfig(PretrainedConfig)` — VJEPA2 인코더 스펙
+  - `VoRAConfig(Qwen3_5Config)` — vision_config를 VoRAVisionConfig로 교체
+  - 기존 Swift 플러그인 코드(`src/model/`, `src/processor/` 등)는 건드리지 않음

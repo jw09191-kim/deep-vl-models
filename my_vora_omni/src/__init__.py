@@ -1,115 +1,125 @@
-from .model import (
-    Qwen3_5VJEPALModel,
-    Qwen3_5VJEPAGModel,
-    Qwen3_5VJEPA21BModel,
-    Qwen3_5VJEPA21LModel,
-    Qwen3_5VJEPA21GModel,
-    Gemma4VJEPALModel,
-    Gemma4VJEPAGModel,
-    Gemma4VJEPA21BModel,
-    Gemma4VJEPA21LModel,
-    Gemma4VJEPA21GModel,
-    Lfm2VJEPALModel,
-    Lfm2VJEPAGModel,
-    Lfm2VJEPA21BModel,
-    Lfm2VJEPA21LModel,
-    Lfm2VJEPA21GModel  
-)
-from .processor import (
-    Qwen3VLVJepa2LProcessor,
-    Qwen3VLVJepa2GProcessor,
-    Qwen3VLVJepa21BProcessor,
-    Qwen3VLVJepa21LProcessor,
-    Qwen3VLVJepa21GProcessor,
-    Qwen3VJEPAImageProcessor,
-    Qwen3VJEPAVideoProcessor,
-    Gemma4VJepa2LProcessor,
-    Gemma4VJepa2GProcessor,
-    Gemma4VJEPA21BProcessor,
-    Gemma4VJEPA21LProcessor,
-    Gemma4VJEPA21GProcessor,
-    Gemma4VJEPAImageProcessor,
-    Gemma4VJEPAVideoProcessor,
-    Lfm2VLVJepa2LProcessor,
-    Lfm2VLVJepa2GProcessor,
-    Lfm2VLVJEPA21BProcessor,
-    Lfm2VLVJEPA21LProcessor,
-    Lfm2VLVJEPA21GProcessor,
-    Lfm2VJEPAImageProcessor,
-    Lfm2VJEPAVideoProcessor   
-)
-from .template import Qwen3_5VJEPATemplate
+# from .config import (
+#     VoRAVisionConfig,
+#     VoRAQwen3_5Config,
+#     VoRAQwen3_5VJepa21BConfig,
+#     VoRAQwen3_5VJepa21LConfig,
+#     VoRAQwen3_5VJepa21GConfig,
+# )
+# from .model import (
+#     Qwen3_5VJEPAModel,
+#     Qwen3_5VJepa21BModel,
+#     Qwen3_5VJepa21LModel,
+#     Qwen3_5VJepa21GModel,
+#     Gemma4VJEPALModel,
+#     Gemma4VJEPAGModel,
+#     Gemma4VJEPA21BModel,
+#     Gemma4VJEPA21LModel,
+#     Gemma4VJEPA21GModel,
+#     Lfm2VJEPALModel,
+#     Lfm2VJEPAGModel,
+#     Lfm2VJEPA21BModel,
+#     Lfm2VJEPA21LModel,
+#     Lfm2VJEPA21GModel
+# )
+# from .processor import (
+#     Qwen3VLVJepa2LProcessor,
+#     Qwen3VLVJepa2GProcessor,
+#     Qwen3VLVJepa21BProcessor,
+#     Qwen3VLVJepa21LProcessor,
+#     Qwen3VLVJepa21GProcessor,
+#     Qwen3VJEPAImageProcessor,
+#     Qwen3VJEPAVideoProcessor,
+#     Gemma4VJepa2LProcessor,
+#     Gemma4VJepa2GProcessor,
+#     Gemma4VJEPA21BProcessor,
+#     Gemma4VJEPA21LProcessor,
+#     Gemma4VJEPA21GProcessor,
+#     Gemma4VJEPAImageProcessor,
+#     Gemma4VJEPAVideoProcessor,
+#     Lfm2VLVJepa2LProcessor,
+#     Lfm2VLVJepa2GProcessor,
+#     Lfm2VLVJEPA21BProcessor,
+#     Lfm2VLVJEPA21LProcessor,
+#     Lfm2VLVJEPA21GProcessor,
+#     Lfm2VJEPAImageProcessor,
+#     Lfm2VJEPAVideoProcessor
+# )
+# from .template import Qwen3_5VJEPATemplate
 
-# from . import register 
+# # from . import register
 
-__all__ = [
-    "Qwen3_5VJEPALModel",
-    "Qwen3_5VJEPAGModel",
-    "Qwen3_5VJEPA21BModel",
-    "Qwen3_5VJEPA21LModel",
-    "Qwen3_5VJEPA21GModel",
-    "Qwen3VLVJepa2LProcessor",
-    "Qwen3VLVJepa2GProcessor",
-    "Qwen3VLVJepa21BProcessor",
-    "Qwen3VLVJepa21LProcessor",
-    "Qwen3VLVJepa21GProcessor",
-    "Qwen3_5VJEPATemplate",
-    "Qwen3VJEPAImageProcessor",
-    "Qwen3VJEPAVideoProcessor",
-    "Gemma4VJEPALModel",
-    "Gemma4VJEPAGModel",
-    "Gemma4VJEPA21BModel",
-    "Gemma4VJEPA21LModel",
-    "Gemma4VJEPA21GModel",
-    "Gemma4VJepa2LProcessor",
-    "Gemma4VJepa2GProcessor",
-    "Gemma4VJEPA21BProcessor",
-    "Gemma4VJEPA21LProcessor",
-    "Gemma4VJEPA21GProcessor",
-    "Gemma4VJEPAImageProcessor",
-    "Gemma4VJEPAVideoProcessor",
-    "Lfm2VJEPALModel",
-    "Lfm2VJEPAGModel",
-    "Lfm2VJEPA21BModel",
-    "Lfm2VJEPA21LModel",
-    "Lfm2VJEPA21GModel",
-    "Lfm2VLVJepa2LProcessor",
-    "Lfm2VLVJepa2GProcessor",
-    "Lfm2VLVJEPA21BProcessor",
-    "Lfm2VLVJEPA21LProcessor",
-    "Lfm2VLVJEPA21GProcessor",
-    "Lfm2VJEPAImageProcessor",
-    "Lfm2VJEPAVideoProcessor"
-]
+# __all__ = [
+#     "VoRAVisionConfig",
+#     "VoRAQwen3_5Config",
+#     "VoRAQwen3_5VJepa21BConfig",
+#     "VoRAQwen3_5VJepa21LConfig",
+#     "VoRAQwen3_5VJepa21GConfig",
+#     "Qwen3_5VJEPAModel",
+#     "Qwen3_5VJepa21BModel",
+#     "Qwen3_5VJepa21LModel",
+#     "Qwen3_5VJepa21GModel",
+#     "Qwen3VLVJepa2LProcessor",
+#     "Qwen3VLVJepa2GProcessor",
+#     "Qwen3VLVJepa21BProcessor",
+#     "Qwen3VLVJepa21LProcessor",
+#     "Qwen3VLVJepa21GProcessor",
+#     "Qwen3_5VJEPATemplate",
+#     "Qwen3VJEPAImageProcessor",
+#     "Qwen3VJEPAVideoProcessor",
+#     "Gemma4VJEPALModel",
+#     "Gemma4VJEPAGModel",
+#     "Gemma4VJEPA21BModel",
+#     "Gemma4VJEPA21LModel",
+#     "Gemma4VJEPA21GModel",
+#     "Gemma4VJepa2LProcessor",
+#     "Gemma4VJepa2GProcessor",
+#     "Gemma4VJEPA21BProcessor",
+#     "Gemma4VJEPA21LProcessor",
+#     "Gemma4VJEPA21GProcessor",
+#     "Gemma4VJEPAImageProcessor",
+#     "Gemma4VJEPAVideoProcessor",
+#     "Lfm2VJEPALModel",
+#     "Lfm2VJEPAGModel",
+#     "Lfm2VJEPA21BModel",
+#     "Lfm2VJEPA21LModel",
+#     "Lfm2VJEPA21GModel",
+#     "Lfm2VLVJepa2LProcessor",
+#     "Lfm2VLVJepa2GProcessor",
+#     "Lfm2VLVJEPA21BProcessor",
+#     "Lfm2VLVJEPA21LProcessor",
+#     "Lfm2VLVJEPA21GProcessor",
+#     "Lfm2VJEPAImageProcessor",
+#     "Lfm2VJEPAVideoProcessor"
+# ]
 
-from transformers import AutoImageProcessor, AutoVideoProcessor
-AutoImageProcessor.register(
-    "Qwen3VJEPAImageProcessor",
-    fast_image_processor_class=Qwen3VJEPAImageProcessor,
-    exist_ok=True,
-)
-AutoVideoProcessor.register(
-    "Qwen3VJEPAVideoProcessor",
-    video_processor_class=Qwen3VJEPAVideoProcessor,
-    exist_ok=True,
-)
-AutoImageProcessor.register(
-    "Gemma4VJEPAImageProcessor",
-    fast_image_processor_class=Gemma4VJEPAImageProcessor,
-    exist_ok=True,
-)
-AutoVideoProcessor.register(
-    "Gemma4VJEPAVideoProcessor",
-    video_processor_class=Gemma4VJEPAVideoProcessor,
-    exist_ok=True,
-)
-AutoImageProcessor.register(
-    "Lfm2VJEPAImageProcessor",
-    fast_image_processor_class=Lfm2VJEPAImageProcessor,
-    exist_ok=True,
-)
-AutoVideoProcessor.register(
-    "Lfm2VJEPAVideoProcessor",
-    video_processor_class=Lfm2VJEPAVideoProcessor,
-    exist_ok=True,
-)
+# from transformers import AutoImageProcessor, AutoVideoProcessor
+# AutoImageProcessor.register(
+#     "Qwen3VJEPAImageProcessor",
+#     fast_image_processor_class=Qwen3VJEPAImageProcessor,
+#     exist_ok=True,
+# )
+# AutoVideoProcessor.register(
+#     "Qwen3VJEPAVideoProcessor",
+#     video_processor_class=Qwen3VJEPAVideoProcessor,
+#     exist_ok=True,
+# )
+# AutoImageProcessor.register(
+#     "Gemma4VJEPAImageProcessor",
+#     fast_image_processor_class=Gemma4VJEPAImageProcessor,
+#     exist_ok=True,
+# )
+# AutoVideoProcessor.register(
+#     "Gemma4VJEPAVideoProcessor",
+#     video_processor_class=Gemma4VJEPAVideoProcessor,
+#     exist_ok=True,
+# )
+# AutoImageProcessor.register(
+#     "Lfm2VJEPAImageProcessor",
+#     fast_image_processor_class=Lfm2VJEPAImageProcessor,
+#     exist_ok=True,
+# )
+# AutoVideoProcessor.register(
+#     "Lfm2VJEPAVideoProcessor",
+#     video_processor_class=Lfm2VJEPAVideoProcessor,
+#     exist_ok=True,
+# )
