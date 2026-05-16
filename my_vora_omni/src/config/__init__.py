@@ -8,6 +8,12 @@ from .config_qwen import (
     VoRAQwen3_5VJepa21LConfig,
     VoRAQwen3_5VJepa21GConfig,
 )
+from .config_gemma import (
+    VoRAGemma4Config,
+    VoRAGemma4VJepa21BConfig,
+    VoRAGemma4VJepa21LConfig,
+    VoRAGemma4VJepa21GConfig,
+)
 from transformers import AutoConfig
 
 CONFIGS = [
@@ -16,6 +22,10 @@ CONFIGS = [
     VoRAQwen3_5VJepa21BConfig,
     VoRAQwen3_5VJepa21LConfig,
     VoRAQwen3_5VJepa21GConfig,
+    VoRAGemma4Config,
+    VoRAGemma4VJepa21BConfig,
+    VoRAGemma4VJepa21LConfig,
+    VoRAGemma4VJepa21GConfig,
 ]
 
 for _config_cls in CONFIGS:

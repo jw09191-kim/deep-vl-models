@@ -6,13 +6,19 @@ from transformers.tokenization_utils_base import PreTokenizedInput, TextInput
 from transformers.video_utils import VideoInput
 from transformers.image_processing_utils import BatchFeature
 
-from my_vora_omni.src.processor.processor_base import VoRAVisionConfig
-from my_vora_omni.src.processor.processor_gemma.image_processor_gemma import *
-from my_vora_omni.src.processor.processor_gemma.video_processor_gemma import *
+from my_vora_omni.src.processor.processor_gemma.image_processor_gemma import (
+    Gemma4VJepa21BImageProcessor,
+    Gemma4VJepa21LImageProcessor,
+    Gemma4VJepa21GImageProcessor,
+)
+from my_vora_omni.src.processor.processor_gemma.video_processor_gemma import (
+    Gemma4VJepa21BVideoProcessor,
+    Gemma4VJepa21LVideoProcessor,
+    Gemma4VJepa21GVideoProcessor,
+)
 
 
 class Gemma4VJEPAProcessor(Gemma4Processor):
-    VISION_CONFIG: VoRAVisionConfig = None
     IMAGE_PROCESSOR_CLS = None
     VIDEO_PROCESSOR_CLS = None
 
@@ -21,9 +27,9 @@ class Gemma4VJEPAProcessor(Gemma4Processor):
         processor = super().from_pretrained(
             pretrained_model_name_or_path, *args, **kwargs
         )
-        cfg = cls.VISION_CONFIG
+        vcfg = cls.IMAGE_PROCESSOR_CLS.CONFIG_CLASS().vision_config
         processor.image_seq_length = (
-            cfg.image_size // cfg.patch_size // cfg.MERGE_SIZE
+            vcfg.image_size // vcfg.patch_size // vcfg.merge_size
         ) ** 2
         processor.image_processor = cls.IMAGE_PROCESSOR_CLS()
         processor.video_processor = cls.VIDEO_PROCESSOR_CLS()
@@ -81,8 +87,8 @@ class Gemma4VJEPAProcessor(Gemma4Processor):
             )
             num_soft_tokens_per_video = video_result.pop("num_soft_tokens_per_video")
             video_metadata_list = video_result.pop("video_metadata", [])
-            video_grid_thw = video_result.get("video_grid_thw")
-            video_inputs = dict(video_result)  # pixel_values_videos, video_grid_thw
+            video_position_ids = video_result.get("video_position_ids")
+            video_inputs = dict(video_result)  # pixel_values_videos, video_position_ids
 
             if not text:
                 text = [self.video_token] * len(num_soft_tokens_per_video)
@@ -92,7 +98,7 @@ class Gemma4VJEPAProcessor(Gemma4Processor):
 
             video_replacements = []
             for i, total_tokens in enumerate(num_soft_tokens_per_video):
-                grid = video_grid_thw[i] if video_grid_thw is not None else None
+                grid = video_position_ids[i] if video_position_ids is not None else None
                 if grid is not None:
                     grid_t, h, w = grid.tolist()
                     tokens_per_seg = (h // merge) * (w // merge)
@@ -102,7 +108,6 @@ class Gemma4VJEPAProcessor(Gemma4Processor):
                 meta = video_metadata_list[i] if i < len(video_metadata_list) else None
                 if meta is not None and meta.fps and meta.frames_indices is not None:
                     fps = meta.fps
-                    # one timestamp per temporal tube (first frame of each tube)
                     tube_starts = meta.frames_indices[::tps][:grid_t]
                     timestamps = [tube_starts[j] / fps for j in range(len(tube_starts))]
                 else:
@@ -140,40 +145,23 @@ class Gemma4VJEPAProcessor(Gemma4Processor):
         )
 
 
-class Gemma4VJepa2LProcessor(Gemma4VJEPAProcessor):
-    VISION_CONFIG = VoRAVisionConfig("facebook/vjepa2-vitl-fpc64-256")
-    IMAGE_PROCESSOR_CLS = Gemma4VJepa2LImageProcessor
-    VIDEO_PROCESSOR_CLS = Gemma4VJepa2LVideoProcessor
-
-
-class Gemma4VJepa2GProcessor(Gemma4VJEPAProcessor):
-    VISION_CONFIG = VoRAVisionConfig("facebook/vjepa2-vitg-fpc64-256")
-    IMAGE_PROCESSOR_CLS = Gemma4VJepa2GImageProcessor
-    VIDEO_PROCESSOR_CLS = Gemma4VJepa2GVideoProcessor
-
-
 class Gemma4VJepa21BProcessor(Gemma4VJEPAProcessor):
-    VISION_CONFIG = VoRAVisionConfig("vjepa2_1_vit_base_384")
     IMAGE_PROCESSOR_CLS = Gemma4VJepa21BImageProcessor
     VIDEO_PROCESSOR_CLS = Gemma4VJepa21BVideoProcessor
 
 
 class Gemma4VJepa21LProcessor(Gemma4VJEPAProcessor):
-    VISION_CONFIG = VoRAVisionConfig("vjepa2_1_vit_large_384")
     IMAGE_PROCESSOR_CLS = Gemma4VJepa21LImageProcessor
     VIDEO_PROCESSOR_CLS = Gemma4VJepa21LVideoProcessor
 
 
 class Gemma4VJepa21GProcessor(Gemma4VJEPAProcessor):
-    VISION_CONFIG = VoRAVisionConfig("vjepa2_1_vit_giant_384")
     IMAGE_PROCESSOR_CLS = Gemma4VJepa21GImageProcessor
     VIDEO_PROCESSOR_CLS = Gemma4VJepa21GVideoProcessor
 
 
 __all__ = [
     "Gemma4VJEPAProcessor",
-    "Gemma4VJepa2LProcessor",
-    "Gemma4VJepa2GProcessor",
     "Gemma4VJepa21BProcessor",
     "Gemma4VJepa21LProcessor",
     "Gemma4VJepa21GProcessor",
@@ -201,7 +189,17 @@ if __name__ == "__main__":
     print("=== IMAGE ===")
     print("input_ids:", inputs["input_ids"].shape)
     print("pixel_values:", inputs["pixel_values"].shape)
-    print("image_grid_thw:", inputs["image_grid_thw"])
+    print("image_position_ids:", inputs["image_position_ids"])
+    assert "image_position_ids" in inputs, "image_position_ids missing"
+    assert inputs["image_position_ids"].shape[1] == 3, "image_position_ids shape error"
+
+    # verify token count matches
+    img_tok_id = processor.tokenizer.convert_tokens_to_ids(processor.image_token)
+    img_toks = (inputs["input_ids"] == img_tok_id).sum().item()
+    t, h, w = inputs["image_position_ids"][0].tolist()
+    expected = (h // 2) * (w // 2) * t
+    assert img_toks == expected, f"token count mismatch: {img_toks} != {expected}"
+    print(f"[PASS] image tokens={img_toks}")
 
     # video
     messages = [
@@ -223,7 +221,10 @@ if __name__ == "__main__":
     print("=== VIDEO ===")
     print("input_ids:", inputs["input_ids"].shape)
     print("pixel_values_videos:", inputs["pixel_values_videos"].shape)
-    print("video_grid_thw:", inputs["video_grid_thw"])
+    print("video_position_ids:", inputs["video_position_ids"])
+    assert "video_position_ids" in inputs, "video_position_ids missing"
+    assert inputs["video_position_ids"].shape[1] == 3, "video_position_ids shape error"
+    print("[PASS] video processor")
 
     def compress_tokens(text):
         return re.sub(
@@ -234,6 +235,5 @@ if __name__ == "__main__":
 
     decoded = processor.tokenizer.decode(inputs["input_ids"][0])
     compressed = compress_tokens(decoded)
-    # insert newline before each MM:SS timestamp (consume preceding space)
     formatted = re.sub(r" ?(\d{2}:\d{2} )", r"\n\1", compressed)
     print(formatted)

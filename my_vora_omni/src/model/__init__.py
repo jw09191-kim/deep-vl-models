@@ -13,8 +13,6 @@ from .model_gemma import (
     Gemma4VJepa21BModel,
     Gemma4VJepa21LModel,
     Gemma4VJepa21GModel,
-    Gemma4VJepa2LModel,
-    Gemma4VJepa2GModel,
 )
 from .model_liquid import (
     Lfm2VLVJEPAInnerModel,
@@ -62,8 +60,6 @@ EXPORTED_MODELS = (
     Gemma4VJepa21BModel,
     Gemma4VJepa21LModel,
     Gemma4VJepa21GModel,
-    Gemma4VJepa2LModel,
-    Gemma4VJepa2GModel,
     Lfm2VLVJEPAInnerModel,
     Lfm2VLVJEPAModel,
     Lfm2VLVJepa2LModel,

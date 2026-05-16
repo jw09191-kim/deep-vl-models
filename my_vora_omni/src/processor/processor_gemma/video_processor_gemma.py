@@ -12,7 +12,12 @@ from transformers.video_utils import (
     reorder_videos,
     load_video,
 )
-from my_vora_omni.src.processor.processor_base import VoRAVisionConfig
+
+from my_vora_omni.src.config.config_gemma import (
+    VoRAGemma4VJepa21BConfig,
+    VoRAGemma4VJepa21LConfig,
+    VoRAGemma4VJepa21GConfig,
+)
 
 
 class Gemma4VJEPAVideoProcessorKwargs(VideosKwargs, total=False):
@@ -22,11 +27,11 @@ class Gemma4VJEPAVideoProcessorKwargs(VideosKwargs, total=False):
 
 
 class Gemma4VJEPAVideoProcessor(BaseVideoProcessor):
-    VISION_CONFIG: VoRAVisionConfig = None
+    CONFIG_CLASS = None  # VoRAGemma4VJepa21B/L/GConfig
 
     model_input_names = [
         "pixel_values_videos",
-        "video_grid_thw",
+        "video_position_ids",
         "num_soft_tokens_per_video",
     ]
     do_resize = True
@@ -42,16 +47,14 @@ class Gemma4VJEPAVideoProcessor(BaseVideoProcessor):
     valid_kwargs = Gemma4VJEPAVideoProcessorKwargs
 
     def __init__(self, **kwargs: Unpack[Gemma4VJEPAVideoProcessorKwargs]):
-        cfg = self.VISION_CONFIG
-        kwargs["image_mean"] = cfg.MEAN
-        kwargs["image_std"] = cfg.STD
-        kwargs["patch_size"] = cfg.patch_size
-        kwargs["temporal_patch_size"] = cfg.tubelet_size
-        kwargs["merge_size"] = cfg.MERGE_SIZE
-        kwargs["size"] = {"height": cfg.image_size, "width": cfg.image_size}
-        kwargs.pop(
-            "num_frames", None
-        )  # Gemma4 config stores num_frames=32; VJEPA uses fps+max_frames
+        vcfg = self.CONFIG_CLASS().vision_config
+        kwargs["image_mean"] = vcfg.image_mean
+        kwargs["image_std"] = vcfg.image_std
+        kwargs["patch_size"] = vcfg.patch_size
+        kwargs["temporal_patch_size"] = vcfg.tubelet_size
+        kwargs["merge_size"] = vcfg.merge_size
+        kwargs["size"] = {"height": vcfg.image_size, "width": vcfg.image_size}
+        kwargs.pop("num_frames", None)
         super().__init__(**kwargs)
         self.max_frames = (
             self.max_frames // self.temporal_patch_size
@@ -166,47 +169,37 @@ class Gemma4VJEPAVideoProcessor(BaseVideoProcessor):
         processed_grids_ordered = reorder_videos(processed_grids, grouped_videos_index)
 
         pixel_values_videos = torch.stack(processed_videos, dim=0)
-        video_grid_thw = torch.tensor(processed_grids_ordered, dtype=torch.long)
+        video_position_ids = torch.tensor(processed_grids_ordered, dtype=torch.long)
 
         num_soft_tokens_per_video = [
             int((h // merge_size) * (w // merge_size) * t)
-            for t, h, w in video_grid_thw.tolist()
+            for t, h, w in video_position_ids.tolist()
         ]
 
         return BatchFeature(
             data={
                 "pixel_values_videos": pixel_values_videos,
-                "video_grid_thw": video_grid_thw,
+                "video_position_ids": video_position_ids,
                 "num_soft_tokens_per_video": num_soft_tokens_per_video,
             },
             tensor_type=return_tensors,
         )
 
 
-class Gemma4VJepa2LVideoProcessor(Gemma4VJEPAVideoProcessor):
-    VISION_CONFIG = VoRAVisionConfig("facebook/vjepa2-vitl-fpc64-256")
-
-
-class Gemma4VJepa2GVideoProcessor(Gemma4VJEPAVideoProcessor):
-    VISION_CONFIG = VoRAVisionConfig("facebook/vjepa2-vitg-fpc64-256")
-
-
 class Gemma4VJepa21BVideoProcessor(Gemma4VJEPAVideoProcessor):
-    VISION_CONFIG = VoRAVisionConfig("vjepa2_1_vit_base_384")
+    CONFIG_CLASS = VoRAGemma4VJepa21BConfig
 
 
 class Gemma4VJepa21LVideoProcessor(Gemma4VJEPAVideoProcessor):
-    VISION_CONFIG = VoRAVisionConfig("vjepa2_1_vit_large_384")
+    CONFIG_CLASS = VoRAGemma4VJepa21LConfig
 
 
 class Gemma4VJepa21GVideoProcessor(Gemma4VJEPAVideoProcessor):
-    VISION_CONFIG = VoRAVisionConfig("vjepa2_1_vit_giant_384")
+    CONFIG_CLASS = VoRAGemma4VJepa21GConfig
 
 
 __all__ = [
     "Gemma4VJEPAVideoProcessor",
-    "Gemma4VJepa2LVideoProcessor",
-    "Gemma4VJepa2GVideoProcessor",
     "Gemma4VJepa21BVideoProcessor",
     "Gemma4VJepa21LVideoProcessor",
     "Gemma4VJepa21GVideoProcessor",
@@ -214,7 +207,7 @@ __all__ = [
 
 
 if __name__ == "__main__":
-    processor = Gemma4VJepa21BVideoProcessor.from_pretrained("google/gemma-4-E2B-it")
+    processor = Gemma4VJepa21BVideoProcessor()
 
     result = processor(
         videos=["my_vora_omni/examples/01_dog.mp4", "my_vora_omni/examples/01_dog.mp4"],
@@ -223,5 +216,7 @@ if __name__ == "__main__":
     )
 
     print("pixel_values_videos:", result["pixel_values_videos"].shape)
-    print("video_grid_thw:", result["video_grid_thw"])
+    print("video_position_ids:", result["video_position_ids"])
     print("num_soft_tokens_per_video:", result["num_soft_tokens_per_video"])
+    assert result["video_position_ids"].shape[1] == 3, "video_position_ids shape mismatch"
+    print("[PASS] video_processor")

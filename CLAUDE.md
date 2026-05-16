@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**VoRA** (Vision-Language Representation Alignment) — a framework for training Qwen3.5 language models with VJEPA2 (Vision Joint Embedding Predictive Architecture) vision encoders. The project is a plugin for the [MS-Swift](https://github.com/modelscope/ms-swift) training framework (`swift` CLI).
+**VoRA** (Vision-Language Representation Alignment) — a framework for training language models (Qwen3.5, Gemma4, LFM2-VL) with VJEPA2.1 (Vision Joint Embedding Predictive Architecture) vision encoders. The project is a plugin for the [MS-Swift](https://github.com/modelscope/ms-swift) training framework (`swift` CLI).
 
 All source lives under `my_vora_omni/`. Scripts are run from the repo root. Swift must be installed and `my_vora_omni` must be on `PYTHONPATH`.
 
@@ -53,7 +53,7 @@ All scripts wrap `swift sft` / `swift infer` with `--external_plugins 'my_vora_o
 
 ### Training Pipeline
 ```
-VJEPA2 Encoder (frozen) → Merger (LayerNorm→Linear→GELU→Linear) → Qwen3.5 LLM
+VJEPA2 Encoder (frozen) → Merger (LayerNorm→Linear→GELU→Linear) → LLM
 ```
 The merger is the only component trained in Stage 1. Stage 2 adds LoRA adapters to the LLM.
 
@@ -61,21 +61,30 @@ The merger is the only component trained in Stage 1. Stage 2 adds LoRA adapters 
 
 | File | Purpose |
 |---|---|
-| `src/model/model.py` | `VJEPA2VisualModule` wraps encoder + merger. `Qwen3_5VJEPAInnerModel` extends Qwen3.5 to accept visual features. One class per encoder variant (L/G/2.1B/L/G). |
-| `src/processor/processor.py` | `VJEPAImageProcessor` (384×384, normalized), `VJEPAVideoProcessor` (frame-based), `Qwen3VLVJEPAProcessor` combines both. One processor class per encoder variant. |
-| `src/template/template.py` | `Qwen3_5VJEPATemplate` handles prompt formatting. `_post_encode` injects visual embeddings into the token stream and computes mrope position IDs. |
-| `src/register.py` | Registers 5 model variants and the `vora_qwen35` template with swift. Custom loaders extend `Qwen3_5Loader`. |
-| `src/example.py` | Reference implementation using Qwen2.5-Omni (not part of VoRA pipeline). |
+| `src/config/config.py` | `VoRAVisionConfig(PretrainedConfig)` — VJEPA2 encoder spec, `VJEPA_PRESETS` dict |
+| `src/config/config_qwen.py` | `VoRAQwen3_5Config(Qwen3_5Config)` + per-variant configs (B/L/G). AutoConfig registered. |
+| `src/config/config_gemma.py` | `VoRAGemma4Config(Gemma4Config)` + per-variant configs (B/L/G). `@strict` bypass via `__setattr__`. AutoConfig registered. |
+| `src/model/model_base.py` | `VJEPA2VisualModule` — wraps encoder + merger. VJEPA2.1 encoder cast to bfloat16 on init. |
+| `src/model/model_qwen.py` | `Qwen3_5VJEPAInnerModel` + `Qwen3_5VJEPAModel` + B/L/G variants. `config_class` 패턴. `from_pretrained`으로 encoder torch.hub 로드, `_extract_merger_state`로 merger 복원. |
+| `src/model/model_gemma.py` | `Gemma4VJEPAInnerModel` + `Gemma4VJEPAModel` + B/L/G variants. `config_class` 패턴. `image_position_ids`/`video_position_ids` 사용. |
+| `src/processor/processor_qwen/` | `Qwen3VJEPAImageProcessor`, `Qwen3VJEPAVideoProcessor`, `Qwen3VLVJEPAProcessor` — VJEPA2.1 B/L/G variants. `image_grid_thw`/`video_grid_thw` 출력 (mRoPE 사용). |
+| `src/processor/processor_gemma/` | `Gemma4VJEPAImageProcessor`, `Gemma4VJEPAVideoProcessor`, `Gemma4VJEPAProcessor` — VJEPA2.1 B/L/G variants. `CONFIG_CLASS` 패턴. `image_position_ids`/`video_position_ids` 출력. |
+| `src/template/template_qwen.py` | `Qwen3_5VJEPATemplate` — custom `_encode`. `Qwen2VLTemplate` 부모가 `create_mm_token_type_ids` → `get_rope_index`로 mRoPE position IDs 계산. |
+| `src/template/template_gemma.py` | `Gemma4VJEPATemplate` — custom `_encode`. `image_position_ids`/`video_position_ids` 사용. mRoPE 없음. |
+| `src/register/register_qwen.py` | vjepa21b/l/g 등록, `vora_qwen35` 템플릿. Loader `get_config` → `VoRAQwen3_5Config`. |
+| `src/register/register_gemma.py` | vjepa21b/l/g 등록, `vora_gemma4` 템플릿. Loader `get_config` → `VoRAGemma4VJepa21*Config`. |
+| `src/register/__init__.py` | Swift plugin entry point — `import_external_file('my_vora_omni/src/register.py')` loads this package. |
 
 ### Model Variants Registered with Swift
 
-| Swift Model ID | Encoder |
-|---|---|
-| `vora-qwen35-vitl` | VJEPA2 ViT-L (HuggingFace) |
-| `vora-qwen35-vitg` | VJEPA2 ViT-G (HuggingFace) |
-| `vora-qwen35-vjepa21b` | VJEPA2.1 Base (torch.hub) |
-| `vora-qwen35-vjepa21l` | VJEPA2.1 Large (torch.hub) |
-| `vora-qwen35-vjepa21g` | VJEPA2.1 Giant (torch.hub) |
+| Swift Model ID | Encoder | Backbone |
+|---|---|---|
+| `vora-qwen35-vjepa21b` | VJEPA2.1 Base (torch.hub) | Qwen3.5 |
+| `vora-qwen35-vjepa21l` | VJEPA2.1 Large (torch.hub) | Qwen3.5 |
+| `vora-qwen35-vjepa21g` | VJEPA2.1 Giant (torch.hub) | Qwen3.5 |
+| `vora-gemma4-vjepa21b` | VJEPA2.1 Base (torch.hub) | Gemma4 |
+| `vora-gemma4-vjepa21l` | VJEPA2.1 Large (torch.hub) | Gemma4 |
+| `vora-gemma4-vjepa21g` | VJEPA2.1 Giant (torch.hub) | Gemma4 |
 
 ### Data Format (JSONL)
 
@@ -97,42 +106,21 @@ Input files for training/inference follow this schema:
 
 Training uses DeepSpeed ZeRO-2 and Flash-Attention. `OMP_NUM_THREADS` and `MKL_NUM_THREADS` are set to `1` in scripts.
 
-## Known Issues
+## Design Notes
 
-### Gemma4 비디오 입력 시 채널 차원 워닝 (미해결)
+### VJEPA2.1 Encoder dtype
+`VJEPA2VisualModule.forward`는 `torch.autocast(device_type, dtype=bfloat16)`을 사용한다. encoder를 init 시점에 bfloat16으로 캐스트해두지 않으면 Conv3d bias dtype 불일치 에러 발생. `model_base.py`에서 `is_v21=True`일 때 `self.encoder.to(dtype=torch.bfloat16)` 처리.
 
-**발생 조건**: Gemma4 모델 변형(`Gemma4VJEPA*`)으로 비디오 추론 시
+### Merger 가중치 로딩
+`_keys_to_ignore_on_load_unexpected = [r"^visual\."]`로 인해 `super().from_pretrained()`가 visual 키를 무시한다. `from_pretrained` override에서 `_extract_merger_state`로 checkpoint의 `model.visual.merger.*`를 별도 추출해 복원한다 (sharded safetensors, single, .bin 순으로 탐색). Qwen/Gemma 모두 동일 패턴 적용됨. Liquid도 동일 패턴 적용 예정.
 
-**워닝 메시지**:
-```
-The channel dimension is ambiguous. Got image shape torch.Size([0, 3, 1, 1]).
-Assuming channels are the first dimension.
-```
+### Gemma4 @strict 우회
+`Gemma4Config`는 huggingface_hub `@strict` 데코레이터로 `vision_config` 타입을 `Gemma4VisionConfig | dict | None`으로 강제한다. `VoRAGemma4Config`는 `__setattr__`을 오버라이드해 `VoRAVisionConfig` 인스턴스에 한해 `object.__setattr__`로 bypass한다.
 
-**원인 분석**:
-- `VJEPAVideoProcessor._preprocess()`에서 `T < tubelet_size`일 때 `grid_t = T // tubelet_size = 0`이 되어 `[0, ...]` 텐서가 생성됨
-- `VJEPAVideoProcessor._preprocess()`의 T 패딩 수정(`T % tubelet_size != 0`이면 마지막 프레임 반복)으로 직접 호출 경로는 수정됨
-- **그러나 워닝이 여전히 발생**: `Gemma4VJEPATemplate._post_encode()` 또는 부모 클래스 `Qwen3VLVideoProcessor.__call__()`이 프레임을 개별 이미지로 처리하는 경로에서 발생하는 것으로 추정
-- `H=1, W=1`은 정상 비디오 프레임 크기가 아니므로 부모 클래스의 프레임 변환 로직이 관여하는 것으로 보임
+### image_position_ids vs image_grid_thw
+- **Qwen3.5**: `image_grid_thw`/`video_grid_thw` — mRoPE(3D) 위치 계산에 사용
+- **Gemma4**: `image_position_ids`/`video_position_ids` — Gemma4 native 파라미터명 재사용. shape `[N, 3]` (t, h, w per image). mRoPE 없음.
+- 두 파라미터 모두 shape `[N, 3]`으로 동일한 (t, h, w) 그리드 정보를 담지만 용도와 네이밍이 다름.
 
-**조사 필요 사항**:
-- Qwen3.5에서는 발생하지 않고 Gemma4에서만 발생하는 것으로 확인됨
-- 가설: Gemma4 비디오 프로세서 호출 시 `pixel_values`(이미지용)가 빈 값으로 함께 전달되어 HF 이미지 처리 유틸리티가 `[0, 3, 1, 1]` 형태의 빈 텐서를 처리하려다 워닝 발생 가능성
-- `Qwen3VLVideoProcessor.__call__()`이 내부적으로 이미지 처리 경로를 함께 실행하는 경우 확인 필요
-- `-W error::UserWarning`으로 정확한 스택 트레이스 확인 권장
-
-
-**작업 계획**: `~/.claude/plans/vora-vjepa2-reactive-book.md`
-
-  **진행 상태**:
-  - [x] config.py 설계 완료
-  - [ ] `my_vora_omni/src/config.py` 구현
-  - [ ] `my_vora_omni/src/model.py` 구현
-  - [ ] `my_vora_omni/src/processor.py` 구현
-  - [ ] `my_vora_omni/src/builder.py` 구현
-  - [ ] `my_vora_omni/src/register.py` (AutoClass 등록)
-
-  **핵심 설계**:
-  - `VoRAVisionConfig(PretrainedConfig)` — VJEPA2 인코더 스펙
-  - `VoRAConfig(Qwen3_5Config)` — vision_config를 VoRAVisionConfig로 교체
-  - 기존 Swift 플러그인 코드(`src/model/`, `src/processor/` 등)는 건드리지 않음
+### mRoPE position IDs (Qwen3.5)
+`_get_position_ids`를 `return {}`으로 오버라이드하면 모델이 직접 `compute_3d_position_ids`를 호출하면서 `mm_token_type_ids` 누락 에러 발생. 오버라이드 없이 부모(`Qwen2VLTemplate`)가 `create_mm_token_type_ids` → `get_rope_index`로 position_ids를 미리 계산한다. Gemma4는 mRoPE를 사용하지 않으므로 해당 없음.

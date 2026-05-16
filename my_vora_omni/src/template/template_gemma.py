@@ -64,7 +64,7 @@ class Gemma4VJEPATemplate(Gemma4Template):
                 input_ids, labels, loss_scale, idx_list, lambda i: splited_tokens[i]
             )
 
-        for key in ["pixel_values", "image_grid_thw", "pixel_values_videos", "video_grid_thw"]:
+        for key in ["pixel_values", "image_position_ids", "pixel_values_videos", "video_position_ids"]:
             if key in media_inputs:
                 encoded[key] = media_inputs[key]
 
@@ -96,7 +96,7 @@ class Gemma4VJEPATemplate(Gemma4Template):
                 [v.squeeze(0) for v in pixel_values_videos], dim=0
             )
 
-        for key in ["image_grid_thw", "video_grid_thw"]:
+        for key in ["image_position_ids", "video_position_ids"]:
             value = [b[key] for b in batch if b.get(key) is not None]
             if value:
                 res[key] = torch.cat(value, dim=0)
